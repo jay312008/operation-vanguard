@@ -1,0 +1,79 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/ai/enemy_soldier.gd" id="1_es"]
+[ext_resource type="Script" path="res://scripts/ai/enemy_hitbox.gd" id="2_eh"]
+[ext_resource type="PackedScene" path="res://assets/characters/soldier/NPC_soldier.fbx" id="3_sol"]
+[ext_resource type="PackedScene" path="res://assets/weapons/rifle/Rifle_01.fbx" id="4_rif"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
+radius = 0.36
+height = 1.75
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_torso"]
+radius = 0.34
+height = 1.32
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_head"]
+radius = 0.22
+
+[node name="EnemySoldier" type="CharacterBody3D" groups=["enemies"]]
+collision_layer = 4
+collision_mask = 7
+script = ExtResource("1_es")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.88, 0)
+shape = SubResource("CapsuleShape3D_body")
+
+[node name="NavigationAgent3D" type="NavigationAgent3D" parent="."]
+path_desired_distance = 0.9
+target_desired_distance = 1.5
+avoidance_enabled = true
+
+[node name="SoldierModel" parent="." instance=ExtResource("3_sol")]
+transform = Transform3D(-1, 0, -8.74228e-08, 0, 1, 0, 8.74228e-08, 0, -1, 0, 0.017, 0)
+
+[node name="RightHandWeaponAttachment" type="BoneAttachment3D" parent="."]
+bone_name = "mixamorig_RightHand"
+use_external_skeleton = true
+external_skeleton = NodePath("../SoldierModel/Skeleton3D")
+
+[node name="EnemyRifle" parent="RightHandWeaponAttachment" instance=ExtResource("4_rif")]
+transform = Transform3D(0, 0.8, 0, 0.8, 0, 0, 0, 0, -0.8, -0.03, 0.02, 0)
+
+[node name="MuzzleLight" type="OmniLight3D" parent="RightHandWeaponAttachment/EnemyRifle"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.65, 0.12, 0)
+light_color = Color(1, 0.68, 0.25, 1)
+light_energy = 0.0
+omni_range = 7.0
+
+[node name="HeadHitboxAttachment" type="BoneAttachment3D" parent="."]
+bone_name = "mixamorig_Head"
+use_external_skeleton = true
+external_skeleton = NodePath("../SoldierModel/Skeleton3D")
+
+[node name="HeadHitbox" type="Area3D" parent="HeadHitboxAttachment"]
+collision_layer = 8
+collision_mask = 0
+script = ExtResource("2_eh")
+zone_name = "HEAD"
+damage_multiplier = 2.5
+is_headshot = true
+owner_enemy_path = NodePath("../..")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HeadHitboxAttachment/HeadHitbox"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.12, 0)
+shape = SubResource("SphereShape3D_head")
+
+[node name="BodyHitbox" type="Area3D" parent="."]
+collision_layer = 8
+collision_mask = 0
+script = ExtResource("2_eh")
+zone_name = "BODY"
+damage_multiplier = 1.0
+is_headshot = false
+owner_enemy_path = NodePath("..")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="BodyHitbox"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.72, 0)
+shape = SubResource("CapsuleShape3D_torso")

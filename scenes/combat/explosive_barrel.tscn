@@ -1,0 +1,20 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/combat/explosive_barrel.gd" id="1_eb"]
+[ext_resource type="PackedScene" path="res://assets/environment/models/PropaneTank.glb" id="2_tank"]
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_b"]
+height = 1.25
+radius = 0.46
+
+[node name="ExplosiveBarrel" type="StaticBody3D" groups=["destructibles"]]
+collision_layer = 1
+collision_mask = 0
+script = ExtResource("1_eb")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.625, 0)
+shape = SubResource("CylinderShape3D_b")
+
+[node name="Model" parent="." instance=ExtResource("2_tank")]
+transform = Transform3D(0.42, 0, 0, 0, 0.42, 0, 0, 0, 0.42, 0, 0.58, 0)

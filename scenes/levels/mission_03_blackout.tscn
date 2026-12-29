@@ -1,0 +1,438 @@
+[gd_scene load_steps=22 format=3]
+
+[ext_resource type="Script" path="res://scripts/mission/level_builder_base.gd" id="1_lb"]
+[ext_resource type="Script" path="res://scripts/mission/mission_controller.gd" id="2_mc"]
+[ext_resource type="Script" path="res://scripts/mission/objective_target.gd" id="3_ot"]
+[ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="4_player"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/enemy_soldier.tscn" id="5_enemy"]
+[ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="6_hud"]
+[ext_resource type="PackedScene" path="res://scenes/ui/pause_menu.tscn" id="7_pause"]
+[ext_resource type="PackedScene" path="res://scenes/ui/mission_end_screen.tscn" id="8_end"]
+[ext_resource type="PackedScene" path="res://scenes/combat/explosive_barrel.tscn" id="9_barrel"]
+[ext_resource type="PackedScene" path="res://scenes/combat/ammo_pickup.tscn" id="10_pickup"]
+[ext_resource type="Texture2D" path="res://assets/environment/textures/asphalt_grid.png" id="11_asph"]
+[ext_resource type="Texture2D" path="res://assets/environment/textures/concrete_dark.png" id="12_cdark"]
+[ext_resource type="Texture2D" path="res://assets/environment/textures/tactical_red.png" id="13_tred"]
+[ext_resource type="PackedScene" path="res://assets/environment/models/3Story_Balcony_Mat.glb" id="14_3s"]
+[ext_resource type="PackedScene" path="res://assets/environment/models/4Story_Mat.glb" id="15_4s"]
+[ext_resource type="PackedScene" path="res://assets/environment/models/WatchTower_SecondAge_Level2.glb" id="16_tower"]
+[ext_resource type="PackedScene" path="res://assets/environment/models/Tank.glb" id="17_tank"]
+[ext_resource type="PackedScene" path="res://assets/environment/models/Crate_Stack1.glb" id="18_cs1"]
+[ext_resource type="PackedScene" path="res://assets/environment/models/Crate.glb" id="19_crate"]
+[ext_resource type="PackedScene" path="res://assets/environment/models/Bonfire.glb" id="20_fire"]
+[ext_resource type="PackedScene" path="res://assets/environment/models/Radio.glb" id="21_radio"]
+
+[sub_resource type="ProceduralSkyMaterial" id="SkyMat_night"]
+sky_top_color = Color(0.02, 0.03, 0.08, 1)
+sky_horizon_color = Color(0.06, 0.1, 0.2, 1)
+ground_bottom_color = Color(0.02, 0.02, 0.04, 1)
+ground_horizon_color = Color(0.05, 0.08, 0.14, 1)
+
+[sub_resource type="Sky" id="Sky_night"]
+sky_material = SubResource("SkyMat_night")
+
+[sub_resource type="Environment" id="Environment_night"]
+background_mode = 2
+sky = SubResource("Sky_night")
+ambient_light_source = 3
+ambient_light_color = Color(0.18, 0.26, 0.44, 1)
+ambient_light_energy = 0.34
+tonemap_mode = 2
+fog_enabled = true
+fog_light_color = Color(0.04, 0.07, 0.14, 1)
+fog_density = 0.0095
+glow_enabled = true
+glow_intensity = 0.6
+
+[sub_resource type="StandardMaterial3D" id="Mat_floor"]
+albedo_texture = ExtResource("11_asph")
+uv1_scale = Vector3(26, 26, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="Mat_wall"]
+albedo_texture = ExtResource("12_cdark")
+uv1_scale = Vector3(18, 2, 1)
+roughness = 0.88
+
+[sub_resource type="StandardMaterial3D" id="Mat_heli"]
+albedo_texture = ExtResource("13_tred")
+uv1_scale = Vector3(4, 4, 1)
+roughness = 0.82
+
+[sub_resource type="StandardMaterial3D" id="Mat_extract"]
+albedo_color = Color(0.22, 1, 0.48, 0.55)
+transparency = 1
+emission_enabled = true
+emission = Color(0.22, 1, 0.48, 1)
+emission_energy_multiplier = 2.4
+
+[sub_resource type="NavigationMesh" id="NavMesh_m3"]
+cell_size = 0.4
+agent_radius = 0.45
+agent_height = 1.8
+
+[sub_resource type="BoxShape3D" id="BoxShape_radar"]
+size = Vector3(2.4, 2.4, 2.4)
+
+[sub_resource type="CylinderShape3D" id="CylShape_heli"]
+height = 3.2
+radius = 5.0
+
+[sub_resource type="CylinderMesh" id="CylMesh_heli"]
+material = SubResource("Mat_extract")
+top_radius = 4.5
+bottom_radius = 4.5
+height = 0.12
+
+[node name="Mission03Blackout" type="Node3D"]
+script = ExtResource("1_lb")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_night")
+
+[node name="MoonLight" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866025, -0.353553, 0.353553, 0, 0.707107, 0.707107, -0.5, -0.612372, 0.612372, 0, 34, 0)
+light_color = Color(0.55, 0.68, 0.96, 1)
+light_energy = 0.55
+shadow_enabled = true
+directional_shadow_max_distance = 110.0
+
+[node name="SearchLight1" type="SpotLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.5, 0.866, 0, -0.866, 0.5, -18, 12, -2)
+light_color = Color(1, 0.86, 0.62, 1)
+light_energy = 8.0
+spot_range = 36.0
+spot_angle = 36.0
+
+[node name="SearchLight2" type="SpotLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.5, 0.866, 0, -0.866, 0.5, 18, 12, -24)
+light_color = Color(1, 0.86, 0.62, 1)
+light_energy = 8.0
+spot_range = 36.0
+spot_angle = 36.0
+
+[node name="FireLight1" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 1.4, 8)
+light_color = Color(1, 0.52, 0.16, 1)
+light_energy = 4.2
+omni_range = 16.0
+
+[node name="FireLight2" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 1.4, -36)
+light_color = Color(1, 0.52, 0.16, 1)
+light_energy = 4.2
+omni_range = 16.0
+
+[node name="NavigationRegion3D" type="NavigationRegion3D" parent="."]
+navigation_mesh = SubResource("NavMesh_m3")
+
+[node name="Arena" type="Node3D" parent="NavigationRegion3D"]
+
+[node name="Floor" type="CSGBox3D" parent="NavigationRegion3D/Arena"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, -18)
+use_collision = true
+size = Vector3(96, 1, 114)
+material = SubResource("Mat_floor")
+
+[node name="WallNorth" type="CSGBox3D" parent="NavigationRegion3D/Arena"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5, -75)
+use_collision = true
+size = Vector3(98, 10, 2)
+material = SubResource("Mat_wall")
+
+[node name="WallSouth" type="CSGBox3D" parent="NavigationRegion3D/Arena"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5, 39)
+use_collision = true
+size = Vector3(98, 10, 2)
+material = SubResource("Mat_wall")
+
+[node name="WallEast" type="CSGBox3D" parent="NavigationRegion3D/Arena"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 48, 5, -18)
+use_collision = true
+size = Vector3(2, 10, 114)
+material = SubResource("Mat_wall")
+
+[node name="WallWest" type="CSGBox3D" parent="NavigationRegion3D/Arena"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -48, 5, -18)
+use_collision = true
+size = Vector3(2, 10, 114)
+material = SubResource("Mat_wall")
+
+[node name="CourtyardCover1" type="CSGBox3D" parent="NavigationRegion3D/Arena"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8, 0.7, 16)
+use_collision = true
+size = Vector3(6, 1.4, 1.0)
+material = SubResource("Mat_wall")
+
+[node name="CourtyardCover2" type="CSGBox3D" parent="NavigationRegion3D/Arena"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 0.7, 4)
+use_collision = true
+size = Vector3(6, 1.4, 1.0)
+material = SubResource("Mat_wall")
+
+[node name="CorridorW" type="CSGBox3D" parent="NavigationRegion3D/Arena"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -24, 2.4, -18)
+use_collision = true
+size = Vector3(2, 4.8, 22)
+material = SubResource("Mat_wall")
+
+[node name="CorridorE" type="CSGBox3D" parent="NavigationRegion3D/Arena"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24, 2.4, -18)
+use_collision = true
+size = Vector3(2, 4.8, 22)
+material = SubResource("Mat_wall")
+
+[node name="HelipadPlatform" type="CSGBox3D" parent="NavigationRegion3D/Arena"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.15, -56)
+use_collision = true
+size = Vector3(18, 0.3, 18)
+material = SubResource("Mat_heli")
+
+[node name="WorldProps" type="Node3D" parent="."]
+
+[node name="CitadelW" parent="WorldProps" instance=ExtResource("15_4s")]
+transform = Transform3D(3.0, 0, 0, 0, 3.0, 0, 0, 0, 3.0, -34, 0, -52)
+
+[node name="CitadelE" parent="WorldProps" instance=ExtResource("14_3s")]
+transform = Transform3D(3.0, 0, 0, 0, 3.0, 0, 0, 0, 3.0, 34, 0, -48)
+
+[node name="TowerSW" parent="WorldProps" instance=ExtResource("16_tower")]
+transform = Transform3D(6.0, 0, 0, 0, 6.0, 0, 0, 0, 6.0, -28, 0, 18)
+
+[node name="TowerNE" parent="WorldProps" instance=ExtResource("16_tower")]
+transform = Transform3D(6.0, 0, 0, 0, 6.0, 0, 0, 0, 6.0, 28, 0, -28)
+
+[node name="CourtyardTank" parent="WorldProps" instance=ExtResource("17_tank")]
+transform = Transform3D(0.42, 0, 0, 0, 0.42, 0, 0, 0, 0.42, 2, 0, -14)
+
+[node name="Bonfire1" parent="WorldProps" instance=ExtResource("20_fire")]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, -4, 0, 8)
+
+[node name="Bonfire2" parent="WorldProps" instance=ExtResource("20_fire")]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 6, 0, -36)
+
+[node name="CrateStack1" parent="WorldProps" instance=ExtResource("18_cs1")]
+transform = Transform3D(12, 0, 0, 0, 12, 0, 0, 0, 12, -16, 0, -6)
+
+[node name="CrateStack2" parent="WorldProps" instance=ExtResource("18_cs1")]
+transform = Transform3D(12, 0, 0, 0, 12, 0, 0, 0, 12, 16, 0, -42)
+
+[node name="Crate1" parent="WorldProps" instance=ExtResource("19_crate")]
+transform = Transform3D(14, 0, 0, 0, 14, 0, 0, 0, 14, -7, 0, -48)
+
+[node name="Crate2" parent="WorldProps" instance=ExtResource("19_crate")]
+transform = Transform3D(14, 0, 0, 0, 14, 0, 0, 0, 14, 8, 0, -48)
+
+[node name="ExplosiveBarrel1" parent="." instance=ExtResource("9_barrel")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12, 0, 2)
+
+[node name="ExplosiveBarrel2" parent="." instance=ExtResource("9_barrel")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16, 0, -18)
+
+[node name="ExplosiveBarrel3" parent="." instance=ExtResource("9_barrel")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 0, -32)
+
+[node name="AmmoPickup1" parent="." instance=ExtResource("10_pickup")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 24)
+
+[node name="AmmoPickup2" parent="." instance=ExtResource("10_pickup")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -18, 0, -24)
+
+[node name="AmmoPickup3" parent="." instance=ExtResource("10_pickup")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.3, -52)
+
+[node name="Player" parent="." instance=ExtResource("4_player")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 30)
+
+[node name="InitialEnemies" type="Node3D" parent="."]
+
+[node name="Sentry1" parent="InitialEnemies" instance=ExtResource("5_enemy")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14, 0.1, 6)
+display_name = "CITADEL SENTRY"
+
+[node name="Sentry2" parent="InitialEnemies" instance=ExtResource("5_enemy")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 0.1, 0)
+display_name = "CITADEL SENTRY"
+
+[node name="Sentry3" parent="InitialEnemies" instance=ExtResource("5_enemy")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -18, 0.1, -6)
+archetype = 1
+display_name = "NIGHT RUSHER"
+
+[node name="Sentry4" parent="InitialEnemies" instance=ExtResource("5_enemy")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18, 0.1, -10)
+display_name = "COURTYARD GUARD"
+
+[node name="Sentry5" parent="InitialEnemies" instance=ExtResource("5_enemy")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, -6)
+display_name = "COURTYARD GUARD"
+
+[node name="Sentry6" parent="InitialEnemies" instance=ExtResource("5_enemy")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14, 0.1, -28)
+display_name = "RADAR GUARD"
+
+[node name="Sentry7" parent="InitialEnemies" instance=ExtResource("5_enemy")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12, 0.1, -30)
+display_name = "RADAR GUARD"
+
+[node name="Sentry8" parent="InitialEnemies" instance=ExtResource("5_enemy")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16, 0.1, -34)
+archetype = 1
+display_name = "SHOCK RUSHER"
+
+[node name="Sentry9" parent="InitialEnemies" instance=ExtResource("5_enemy")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 0.1, -38)
+display_name = "CITADEL GUARD"
+
+[node name="Sentry10" parent="InitialEnemies" instance=ExtResource("5_enemy")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 0.1, -42)
+display_name = "CITADEL GUARD"
+
+[node name="WaveSpawns" type="Node3D" parent="."]
+
+[node name="SpawnW1" type="Marker3D" parent="WaveSpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -22, 0.2, -38)
+
+[node name="SpawnE1" type="Marker3D" parent="WaveSpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 22, 0.2, -38)
+
+[node name="SpawnS1" type="Marker3D" parent="WaveSpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 0.2, -26)
+
+[node name="SpawnS2" type="Marker3D" parent="WaveSpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 0.2, -26)
+
+[node name="Objectives" type="Node3D" parent="."]
+
+[node name="RadarAlpha" type="Area3D" parent="Objectives"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -18, 0, -12)
+script = ExtResource("3_ot")
+objective_id = "m3_radar_a"
+objective_type = 0
+display_prompt = "[HOLD E] PLANT C4 ON RADAR ALPHA"
+hold_duration = 1.8
+explode_on_complete = true
+countdown_before_explode = 2.8
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Objectives/RadarAlpha"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
+shape = SubResource("BoxShape_radar")
+
+[node name="RadioModel" parent="Objectives/RadarAlpha" instance=ExtResource("21_radio")]
+transform = Transform3D(1.05, 0, 0, 0, 1.05, 0, 0, 0, 1.05, 0, 0, 0)
+
+[node name="RadarBravo" type="Area3D" parent="Objectives"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18, 0, -32)
+script = ExtResource("3_ot")
+objective_id = "m3_radar_b"
+objective_type = 0
+display_prompt = "[HOLD E] PLANT C4 ON RADAR BRAVO"
+hold_duration = 1.8
+explode_on_complete = true
+countdown_before_explode = 2.8
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Objectives/RadarBravo"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
+shape = SubResource("BoxShape_radar")
+
+[node name="RadioModel" parent="Objectives/RadarBravo" instance=ExtResource("21_radio")]
+transform = Transform3D(1.05, 0, 0, 0, 1.05, 0, 0, 0, 1.05, 0, 0, 0)
+
+[node name="HelipadZone" type="Area3D" parent="Objectives"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.3, -56)
+script = ExtResource("3_ot")
+objective_id = "m3_heli"
+objective_type = 2
+display_prompt = "REACH HELIPAD"
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Objectives/HelipadZone"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
+shape = SubResource("CylShape_heli")
+
+[node name="HeliRing" type="MeshInstance3D" parent="Objectives/HelipadZone"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.08, 0)
+mesh = SubResource("CylMesh_heli")
+
+[node name="MissionController" type="Node" parent="."]
+script = ExtResource("2_mc")
+mission_title = "OP BLACKOUT"
+opening_radio_callsign = "OVERLORD"
+opening_radio_text = "Night Ops active. Press [N] for Night Vision. Plant C4 on Anti-Air Radar Alpha."
+stages = [{
+"subtitle": "Hold [E] on west courtyard radar",
+"target_path": "../Objectives/RadarAlpha",
+"title": "DESTROY RADAR ALPHA",
+"type": "COMPLETE_TARGET"
+}, {
+"callsign": "OVERLORD",
+"radio": "Radar Alpha neutralized! Push north and plant C4 on Radar Bravo.",
+"subtitle": "Hold [E] on east citadel radar",
+"target_path": "../Objectives/RadarBravo",
+"title": "DESTROY RADAR BRAVO",
+"type": "COMPLETE_TARGET"
+}, {
+"callsign": "OVERLORD",
+"radio": "Airspace clear! Move to the north helipad for airlift extraction.",
+"subtitle": "Reach the elevated helipad",
+"target_path": "../Objectives/HelipadZone",
+"title": "MOVE TO HELIPAD",
+"type": "REACH_EXTRACTION"
+}, {
+"callsign": "OVERLORD",
+"duration": 45.0,
+"periodic_waves": [{
+"delay": 6.0,
+"enemies": [{
+"archetype": 1,
+"group": "m3_hold1",
+"marker": "../WaveSpawns/SpawnW1",
+"name": "NIGHT RUSHER"
+}, {
+"archetype": 1,
+"group": "m3_hold1",
+"marker": "../WaveSpawns/SpawnE1",
+"name": "NIGHT RUSHER"
+}, {
+"archetype": 0,
+"group": "m3_hold1",
+"marker": "../WaveSpawns/SpawnS1",
+"name": "ASSAULT RIFLEMAN"
+}, {
+"archetype": 0,
+"group": "m3_hold1",
+"marker": "../WaveSpawns/SpawnS2",
+"name": "ASSAULT RIFLEMAN"
+}],
+"radio": "Hostile rush team inbound from both flanks!"
+}, {
+"delay": 16.0,
+"enemies": [{
+"archetype": 2,
+"group": "m3_hold2",
+"marker": "../WaveSpawns/SpawnS1",
+"name": "NIGHT COMMANDER"
+}, {
+"archetype": 0,
+"group": "m3_hold2",
+"marker": "../WaveSpawns/SpawnW1",
+"name": "ESCORT RIFLEMAN"
+}, {
+"archetype": 0,
+"group": "m3_hold2",
+"marker": "../WaveSpawns/SpawnE1",
+"name": "ESCORT RIFLEMAN"
+}],
+"radio": "Night Commander on the field! Hold the pad until extraction lands!"
+}],
+"radio": "Extraction inbound — 45 seconds out! Hold the helipad!",
+"subtitle": "Defend the helipad until extraction",
+"target_path": "../Objectives/HelipadZone",
+"title": "DEFEND HELIPAD EXTRACTION",
+"type": "SURVIVE_TIMER"
+}]
+
+[node name="HUD" parent="." instance=ExtResource("6_hud")]
+
+[node name="PauseMenu" parent="." instance=ExtResource("7_pause")]
+
+[node name="MissionEndScreen" parent="." instance=ExtResource("8_end")]

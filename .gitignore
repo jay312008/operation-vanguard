@@ -1,0 +1,17 @@
+# Godot 4 cache & import artifacts
+.godot/
+*.translation
+*.tmp
+
+# Export builds
+export/
+builds/
+*.exe
+*.pck
+*.zip
+*.apk
+*.aab
+
+# OS files
+.DS_Store
+Thumbs.db

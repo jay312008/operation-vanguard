@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/weapon_data.gd" id="1_wd"]
+
+[resource]
+script = ExtResource("1_wd")
+weapon_id = "m9"
+display_name = "M9 TACTICAL"
+slot_index = 1
+category = "SIDEARM"
+damage = 24.0
+headshot_multiplier = 2.5
+fire_rate = 0.18
+is_automatic = false
+magazine_size = 12
+reserve_ammo = 72
+reload_time = 1.15
+pellets = 1
+hip_spread_deg = 1.8
+ads_spread_deg = 0.35
+recoil_pitch = 1.55
+recoil_yaw = 0.48
+ads_fov = 62.0
+shot_range = 90.0
+hip_position = Vector3(0.22, -0.22, -0.45)
+ads_position = Vector3(0.0, -0.14, -0.34)
+fire_sfx_key = "pistol"
+model_path = "res://assets/weapons/pistol/Pistol_01.fbx"
+albedo_path = "res://assets/weapons/pistol/Pistol_01_Albedo.png"
+fire_anim_fbx = "res://assets/weapons/pistol/animations/Pistol_01_Fire.fbx"
+reload_anim_fbx = "res://assets/weapons/pistol/animations/Pistol_01_Reload.fbx"
+base_pose_fbx = "res://assets/weapons/pistol/animations/Pistol_01_BasePose.fbx"
+arms_base_fbx = "res://assets/weapons/arms/animations/pistol_01/FP_Arms_Pistol_01_BasePose.fbx"
+arms_fire_fbx = "res://assets/weapons/arms/animations/pistol_01/FP_Arms_Pistol_01_Fire.fbx"
+arms_reload_fbx = "res://assets/weapons/arms/animations/pistol_01/FP_Arms_Pistol_01_Reload.fbx"
+arms_draw_fbx = "res://assets/weapons/arms/animations/pistol_01/FP_Arms_Pistol_01_Draw.fbx"

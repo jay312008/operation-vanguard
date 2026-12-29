@@ -1,0 +1,528 @@
+class_name WeaponController
+extends Node3D
+## Multi-weapon FPS controller (M4A1, M9, M870) with FBX viewmodels/animations,
+## ADS, procedural sway/bob/recoil, hitscan ballistics, tracers, frag grenades, and melee.
+
+@export var camera_rig_path: NodePath = NodePath("..")
+@export var weapon_paths: Array[String] = [
+	"res://data/weapons/m4a1_rifle.tres",
+	"res://data/weapons/m9_pistol.tres",
+	"res://data/weapons/m870_shotgun.tres",
+]
+@export var frag_scene: PackedScene = preload("res://scenes/combat/frag_grenade.tscn")
+
+@onready var camera_rig: CameraRig = get_node_or_null(camera_rig_path) as CameraRig
+@onready var model_pivot: Node3D = $ModelPivot
+@onready var muzzle_light: OmniLight3D = $ModelPivot/MuzzleLight
+@onready var muzzle_sprite: Sprite3D = $ModelPivot/MuzzleSprite
+
+var weapons: Array[WeaponData] = []
+var current_index: int = 0
+var current_weapon: WeaponData = null
+var ammo_state: Dictionary = {}  # weapon_id -> {mag: int, reserve: int}
+
+var grenade_count: int = 3
+var is_ads: bool = false
+var is_reloading: bool = false
+var _fire_timer: float = 0.0
+var _reload_timer: float = 0.0
+var _melee_timer: float = 0.0
+var _muzzle_flash_timer: float = 0.0
+var _bloom_deg: float = 0.0
+var _sway_offset: Vector2 = Vector2.ZERO
+var _bob_phase: float = 0.0
+var _kick_z: float = 0.0
+var _kick_rot_x: float = 0.0
+var _melee_punch_z: float = 0.0
+var _equip_dip: float = 0.0
+
+var _active_model: Node3D = null
+var _active_ap: AnimationPlayer = null
+var _weapon_models: Dictionary = {}
+var _weapon_aps: Dictionary = {}
+var _player_ref: CharacterBody3D = null
+var _muzzle_local_pos: Vector3 = Vector3(0.0, 0.14, -0.62)
+
+
+func _ready() -> void:
+	_player_ref = get_owner() as CharacterBody3D
+	if not _player_ref:
+		var p := get_parent()
+		while p and not (p is CharacterBody3D):
+			p = p.get_parent()
+		_player_ref = p as CharacterBody3D
+
+	if muzzle_light:
+		muzzle_light.light_energy = 0.0
+	if muzzle_sprite:
+		muzzle_sprite.visible = false
+		if ResourceLoader.exists("res://assets/vfx/muzzle_flash.png"):
+			muzzle_sprite.texture = load("res://assets/vfx/muzzle_flash.png") as Texture2D
+
+	for path in weapon_paths:
+		if ResourceLoader.exists(path):
+			var wd := load(path) as WeaponData
+			if wd:
+				weapons.append(wd)
+				ammo_state[wd.weapon_id] = {
+					"mag": wd.magazine_size,
+					"reserve": wd.reserve_ammo,
+				}
+				_preload_weapon_model(wd)
+
+	if not weapons.is_empty():
+		equip_slot(0, true)
+	EventBus.grenade_count_changed.emit(grenade_count)
+
+
+func _preload_weapon_model(wd: WeaponData) -> void:
+	if wd.model_path.is_empty() or not ResourceLoader.exists(wd.model_path):
+		return
+	var ps := load(wd.model_path) as PackedScene
+	if not ps:
+		return
+	var inst := ps.instantiate() as Node3D
+	if not inst:
+		return
+	inst.visible = false
+
+	# Align verified weapon forward axis (+X -> -Z in Godot)
+	if wd.weapon_id == "m4a1":
+		inst.rotation_degrees = Vector3(0.0, 90.0, 0.0)
+		inst.scale = Vector3.ONE * 1.0
+	elif wd.weapon_id == "m9":
+		inst.rotation_degrees = Vector3(0.0, 90.0, 0.0)
+		inst.scale = Vector3.ONE * 1.15
+	elif wd.weapon_id == "m870":
+		inst.rotation_degrees = Vector3(0.0, 90.0, 0.0)
+		inst.scale = Vector3.ONE * 0.17
+
+	if not wd.albedo_path.is_empty():
+		_ensure_albedo(inst, wd.albedo_path)
+
+	model_pivot.add_child(inst)
+	_weapon_models[wd.weapon_id] = inst
+
+	var ap := _find_anim_player(inst)
+	if not ap and (not wd.fire_anim_fbx.is_empty() or not wd.reload_anim_fbx.is_empty()):
+		ap = AnimationPlayer.new()
+		ap.name = "WeaponAnimPlayer"
+		inst.add_child(ap)
+	if ap:
+		_load_weapon_clips(ap, wd)
+		_weapon_aps[wd.weapon_id] = ap
+
+
+func _load_weapon_clips(ap: AnimationPlayer, wd: WeaponData) -> void:
+	var lib := AnimationLibrary.new()
+	var map := {
+		"base": wd.base_pose_fbx,
+		"fire": wd.fire_anim_fbx,
+		"reload": wd.reload_anim_fbx,
+	}
+	for key in map:
+		var path: String = map[key]
+		if path.is_empty() or not ResourceLoader.exists(path):
+			continue
+		var clip := _extract_first_anim(path)
+		if clip:
+			lib.add_animation(key, clip)
+	if not lib.get_animation_list().is_empty():
+		if ap.has_animation_library("wpn"):
+			ap.remove_animation_library("wpn")
+		ap.add_animation_library("wpn", lib)
+
+
+func _extract_first_anim(fbx_path: String) -> Animation:
+	var ps := load(fbx_path) as PackedScene
+	if not ps:
+		return null
+	var inst := ps.instantiate()
+	var ap := _find_anim_player(inst)
+	var out: Animation = null
+	if ap and not ap.get_animation_list().is_empty():
+		var anim := ap.get_animation(ap.get_animation_list()[0])
+		if anim:
+			out = anim.duplicate()
+	inst.free()
+	return out
+
+
+func _find_anim_player(n: Node) -> AnimationPlayer:
+	if n is AnimationPlayer:
+		return n as AnimationPlayer
+	for c in n.get_children():
+		var found := _find_anim_player(c)
+		if found:
+			return found
+	return null
+
+
+func _ensure_albedo(node: Node, tex_path: String) -> void:
+	if not ResourceLoader.exists(tex_path):
+		return
+	var tex := load(tex_path) as Texture2D
+	if not tex:
+		return
+	_apply_albedo_recursive(node, tex)
+
+
+func _apply_albedo_recursive(node: Node, tex: Texture2D) -> void:
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		if mi.mesh:
+			var needs_override := false
+			for s in range(mi.mesh.get_surface_count()):
+				var m := mi.get_active_material(s)
+				if not m or (m is StandardMaterial3D and (m as StandardMaterial3D).albedo_texture == null):
+					needs_override = true
+					break
+			if needs_override:
+				var sm := StandardMaterial3D.new()
+				sm.albedo_texture = tex
+				sm.roughness = 0.58
+				sm.metallic = 0.25
+				mi.material_override = sm
+	for c in node.get_children():
+		_apply_albedo_recursive(c, tex)
+
+
+func add_mouse_sway(delta_xy: Vector2) -> void:
+	_sway_offset.x = clampf(_sway_offset.x - delta_xy.x * 0.00045, -0.04, 0.04)
+	_sway_offset.y = clampf(_sway_offset.y + delta_xy.y * 0.00045, -0.03, 0.03)
+
+
+func equip_slot(idx: int, silent: bool = false) -> void:
+	if weapons.is_empty():
+		return
+	var target := wrapi(idx, 0, weapons.size())
+	if target == current_index and current_weapon != null and not silent:
+		return
+	is_reloading = false
+	_reload_timer = 0.0
+	EventBus.reloading_state_changed.emit(false, 0.0)
+
+	if _active_model:
+		_active_model.visible = false
+	current_index = target
+	current_weapon = weapons[current_index]
+	_active_model = _weapon_models.get(current_weapon.weapon_id) as Node3D
+	_active_ap = _weapon_aps.get(current_weapon.weapon_id) as AnimationPlayer
+	if _active_model:
+		_active_model.visible = true
+	if current_weapon.weapon_id == "m4a1":
+		_muzzle_local_pos = Vector3(0.0, 0.14, -0.62)
+	elif current_weapon.weapon_id == "m9":
+		_muzzle_local_pos = Vector3(0.0, 0.10, -0.24)
+	else:
+		_muzzle_local_pos = Vector3(0.0, 0.06, -0.66)
+
+	if muzzle_sprite:
+		muzzle_sprite.position = _muzzle_local_pos
+	if muzzle_light:
+		muzzle_light.position = _muzzle_local_pos + Vector3(0.0, 0.0, -0.08)
+
+	_equip_dip = 0.18
+	if not silent:
+		AudioManager.play_ui("change_weapon", -3.0, 0.05)
+	_play_wpn_anim("base")
+	_emit_ammo()
+	EventBus.weapon_equipped.emit(current_weapon, current_index)
+
+
+func _process(delta: float) -> void:
+	if not current_weapon or get_tree().paused:
+		return
+
+	_fire_timer = maxf(0.0, _fire_timer - delta)
+	_melee_timer = maxf(0.0, _melee_timer - delta)
+	_bloom_deg = maxf(0.0, _bloom_deg - delta * 4.5)
+
+	if _muzzle_flash_timer > 0.0:
+		_muzzle_flash_timer -= delta
+		if _muzzle_flash_timer <= 0.0:
+			if muzzle_sprite:
+				muzzle_sprite.visible = false
+			if muzzle_light:
+				muzzle_light.light_energy = 0.0
+
+	if is_reloading:
+		_reload_timer -= delta
+		if _reload_timer <= 0.0:
+			_finish_reload()
+
+	if GameManager.is_mission_active:
+		_handle_weapon_input()
+
+	_update_viewmodel_pose(delta)
+
+
+func _handle_weapon_input() -> void:
+	if Input.is_action_just_pressed("weapon_1"):
+		equip_slot(0)
+	elif Input.is_action_just_pressed("weapon_2"):
+		equip_slot(1)
+	elif Input.is_action_just_pressed("weapon_3"):
+		equip_slot(2)
+	elif Input.is_action_just_pressed("weapon_next"):
+		equip_slot(current_index + 1)
+	elif Input.is_action_just_pressed("weapon_prev"):
+		equip_slot(current_index - 1)
+
+	is_ads = Input.is_action_pressed("aim") and not is_reloading
+	if camera_rig:
+		var is_sprinting := _player_ref != null and bool(_player_ref.get("is_sprinting"))
+		var target_fov := current_weapon.ads_fov if is_ads else (SettingsManager.fov + (6.0 if is_sprinting else 0.0))
+		camera_rig.set_target_fov(target_fov)
+
+	if Input.is_action_just_pressed("reload") and not is_reloading:
+		start_reload()
+	if Input.is_action_just_pressed("grenade"):
+		throw_grenade()
+	if Input.is_action_just_pressed("melee"):
+		perform_melee()
+
+	if not is_reloading and _fire_timer <= 0.0:
+		var wants_fire := Input.is_action_pressed("fire") if current_weapon.is_automatic else Input.is_action_just_pressed("fire")
+		if wants_fire:
+			try_fire()
+
+
+func _update_viewmodel_pose(delta: float) -> void:
+	var target_pos := current_weapon.ads_position if is_ads else current_weapon.hip_position
+	var is_moving := false
+	var speed_ratio := 0.0
+	var is_sprinting := false
+	if _player_ref:
+		var flat_v := Vector2(_player_ref.velocity.x, _player_ref.velocity.z).length()
+		speed_ratio = clampf(flat_v / 8.0, 0.0, 1.0)
+		is_moving = flat_v > 0.35 and _player_ref.is_on_floor()
+		is_sprinting = bool(_player_ref.get("is_sprinting"))
+
+	if is_moving:
+		_bob_phase += delta * lerpf(6.5, 13.0, speed_ratio)
+	var bob_amp := (0.003 if is_ads else 0.015) * speed_ratio
+	var bob_vec := Vector3(cos(_bob_phase * 0.5) * bob_amp, sin(_bob_phase) * bob_amp * 0.85, 0.0) if is_moving else Vector3.ZERO
+
+	_sway_offset = _sway_offset.lerp(Vector2.ZERO, clampf(delta * 10.0, 0.0, 1.0))
+	_kick_z = lerpf(_kick_z, 0.0, clampf(delta * 18.0, 0.0, 1.0))
+	_kick_rot_x = lerpf(_kick_rot_x, 0.0, clampf(delta * 16.0, 0.0, 1.0))
+	_melee_punch_z = lerpf(_melee_punch_z, 0.0, clampf(delta * 14.0, 0.0, 1.0))
+	_equip_dip = lerpf(_equip_dip, 0.0, clampf(delta * 8.0, 0.0, 1.0))
+
+	var reload_dip := -0.18 if is_reloading else 0.0
+	var desired_pos := target_pos + bob_vec + Vector3(_sway_offset.x, _sway_offset.y - _equip_dip + reload_dip, _kick_z + _melee_punch_z)
+	model_pivot.position = model_pivot.position.lerp(desired_pos, clampf(delta * 16.0, 0.0, 1.0))
+
+	var target_rot := Vector3(_kick_rot_x, 0.0, 0.0)
+	if is_sprinting and not is_ads and not is_reloading:
+		target_rot += Vector3(-12.0, 26.0, -14.0)
+	elif is_reloading:
+		target_rot += Vector3(-18.0, -12.0, 20.0)
+	model_pivot.rotation_degrees = model_pivot.rotation_degrees.lerp(target_rot, clampf(delta * 12.0, 0.0, 1.0))
+
+	var spread_deg := (current_weapon.ads_spread_deg if is_ads else current_weapon.hip_spread_deg) + _bloom_deg + speed_ratio * (0.4 if is_ads else 2.2)
+	EventBus.crosshair_spread_changed.emit(clampf(8.0 + spread_deg * 5.2, 8.0, 56.0), is_ads)
+
+
+func try_fire() -> bool:
+	if not current_weapon or is_reloading or _fire_timer > 0.0:
+		return false
+	var st: Dictionary = ammo_state[current_weapon.weapon_id]
+	if int(st["mag"]) <= 0:
+		AudioManager.play_ui("no_bullets", -2.5, 0.05, "Weapons")
+		start_reload()
+		return false
+
+	st["mag"] = int(st["mag"]) - 1
+	_fire_timer = current_weapon.fire_rate
+	_kick_z = 0.065 if current_weapon.weapon_id != "m870" else 0.12
+	_kick_rot_x = 4.5 if current_weapon.weapon_id != "m870" else 11.0
+	_bloom_deg = minf(4.5, _bloom_deg + (0.45 if is_ads else 0.85))
+	GameManager.record_shot_fired()
+	_emit_ammo()
+
+	# Audio
+	if current_weapon.fire_sfx_key == "rifle_segments":
+		AudioManager.play_rifle_segment(global_position, true)
+	else:
+		AudioManager.play_ui(current_weapon.fire_sfx_key, -1.5, 0.05, "Weapons")
+
+	# Muzzle flash
+	_muzzle_flash_timer = 0.055
+	if muzzle_sprite:
+		muzzle_sprite.visible = true
+		muzzle_sprite.rotation.z = randf_range(0.0, TAU)
+		muzzle_sprite.scale = Vector3.ONE * randf_range(0.28, 0.42)
+	if muzzle_light:
+		muzzle_light.light_energy = 4.2
+
+	# Camera recoil & shake
+	if camera_rig:
+		var mult := 0.55 if is_ads else 1.0
+		camera_rig.add_recoil(current_weapon.recoil_pitch * mult, current_weapon.recoil_yaw * mult)
+		camera_rig.add_trauma(0.14 if current_weapon.weapon_id != "m870" else 0.34)
+
+	_play_wpn_anim("fire")
+	_fire_hitscan_pellets()
+
+	# Alert enemies within gunshot hearing radius
+	if is_inside_tree():
+		for e in get_tree().get_nodes_in_group("enemies"):
+			if is_instance_valid(e) and e is Node3D and e.has_method("alert_at"):
+				if (e as Node3D).global_position.distance_to(global_position) <= 28.0:
+					e.alert_at(global_position)
+	return true
+
+
+func _fire_hitscan_pellets() -> void:
+	if not is_inside_tree():
+		return
+	var space := get_world_3d().direct_space_state
+	var origin := global_position
+	var fwd := -global_transform.basis.z
+	var right := global_transform.basis.x
+	var up := global_transform.basis.y
+	var world_root := get_tree().current_scene if get_tree().current_scene else get_parent()
+	var muzzle_world := muzzle_light.global_position if muzzle_light else origin + fwd * 0.6
+
+	var spread_deg := (current_weapon.ads_spread_deg if is_ads else current_weapon.hip_spread_deg) + _bloom_deg * 0.55
+	var exclude: Array[RID] = []
+	if _player_ref:
+		exclude.append(_player_ref.get_rid())
+
+	for _p in range(current_weapon.pellets):
+		var sx := deg_to_rad(randf_range(-spread_deg, spread_deg))
+		var sy := deg_to_rad(randf_range(-spread_deg, spread_deg))
+		var dir := (fwd + right * tan(sx) + up * tan(sy)).normalized()
+		var end_pos := origin + dir * current_weapon.shot_range
+
+		var query := PhysicsRayQueryParameters3D.create(origin, end_pos, CollisionLayers.HITSCAN_MASK)
+		query.collide_with_areas = true
+		query.collide_with_bodies = true
+		query.exclude = exclude
+		var hit := space.intersect_ray(query)
+
+		if hit.is_empty():
+			if world_root:
+				BulletTracer.spawn(world_root, muzzle_world, end_pos)
+			continue
+
+		var hit_pos: Vector3 = hit["position"]
+		var hit_normal: Vector3 = hit["normal"]
+		var collider = hit["collider"]
+
+		if world_root:
+			BulletTracer.spawn(world_root, muzzle_world, hit_pos)
+
+		if collider is EnemyHitbox:
+			var res: Dictionary = (collider as EnemyHitbox).apply_hit(current_weapon.damage, hit_pos, hit_normal)
+			if bool(res.get("applied", false)):
+				var is_hs := bool(res.get("is_headshot", false))
+				var is_kill := bool(res.get("is_kill", false))
+				EventBus.hit_confirmed.emit(is_hs, is_kill, float(res.get("damage", 0.0)))
+				AudioManager.play_ui("headshot_dink" if is_hs else "hitmarker", -1.0 if is_hs else -3.0, 0.04)
+				if world_root:
+					ImpactVFX.spawn_blood_impact(world_root, hit_pos, hit_normal, is_hs)
+		elif collider and collider.has_method("take_damage"):
+			collider.take_damage(current_weapon.damage, origin, false)
+			EventBus.hit_confirmed.emit(false, false, current_weapon.damage)
+			AudioManager.play_ui("hitmarker", -4.0, 0.05)
+			if world_root:
+				ImpactVFX.spawn_surface_impact(world_root, hit_pos, hit_normal)
+		elif world_root:
+			ImpactVFX.spawn_surface_impact(world_root, hit_pos, hit_normal)
+
+
+func start_reload() -> void:
+	if not current_weapon or is_reloading:
+		return
+	var st: Dictionary = ammo_state[current_weapon.weapon_id]
+	if int(st["mag"]) >= current_weapon.magazine_size or int(st["reserve"]) <= 0:
+		return
+	is_reloading = true
+	is_ads = false
+	_reload_timer = current_weapon.reload_time
+	AudioManager.play_ui("reload", -2.0, 0.04, "Weapons")
+	_play_wpn_anim("reload")
+	EventBus.reloading_state_changed.emit(true, current_weapon.reload_time)
+
+
+func _finish_reload() -> void:
+	is_reloading = false
+	if current_weapon:
+		var st: Dictionary = ammo_state[current_weapon.weapon_id]
+		var need := current_weapon.magazine_size - int(st["mag"])
+		var take := mini(need, int(st["reserve"]))
+		st["mag"] = int(st["mag"]) + take
+		st["reserve"] = int(st["reserve"]) - take
+	_emit_ammo()
+	EventBus.reloading_state_changed.emit(false, 0.0)
+
+
+func throw_grenade() -> void:
+	if grenade_count <= 0 or not frag_scene or not is_inside_tree():
+		return
+	grenade_count -= 1
+	EventBus.grenade_count_changed.emit(grenade_count)
+	var g := frag_scene.instantiate() as RigidBody3D
+	var world_root := get_tree().current_scene if get_tree().current_scene else get_parent()
+	world_root.add_child(g)
+	var fwd := -global_transform.basis.z
+	g.global_position = global_position + fwd * 0.75 + Vector3.UP * 0.1
+	g.linear_velocity = fwd * 17.5 + Vector3.UP * 5.2
+
+
+func perform_melee() -> void:
+	if _melee_timer > 0.0 or not is_inside_tree():
+		return
+	_melee_timer = 0.52
+	_melee_punch_z = -0.22
+	AudioManager.play_ui("melee_slash", -2.0, 0.08, "SFX")
+	var space := get_world_3d().direct_space_state
+	var origin := global_position
+	var end_pos := origin - global_transform.basis.z * 2.5
+	var query := PhysicsRayQueryParameters3D.create(origin, end_pos, CollisionLayers.HITSCAN_MASK)
+	query.collide_with_areas = true
+	query.collide_with_bodies = true
+	if _player_ref:
+		query.exclude = [_player_ref.get_rid()]
+	var hit := space.intersect_ray(query)
+	if not hit.is_empty():
+		var col = hit["collider"]
+		if col is EnemyHitbox:
+			var res: Dictionary = (col as EnemyHitbox).apply_hit(75.0, hit["position"], hit["normal"])
+			if bool(res.get("applied", false)):
+				EventBus.hit_confirmed.emit(false, bool(res.get("is_kill", false)), 75.0)
+				AudioManager.play_ui("hitmarker", 0.0, 0.05)
+		elif col and col.has_method("take_damage"):
+			col.take_damage(75.0, origin, false)
+
+
+func resupply(ammo_mult: float = 1.0, add_grenades: int = 1) -> void:
+	for wd in weapons:
+		var st: Dictionary = ammo_state[wd.weapon_id]
+		st["reserve"] = mini(int(wd.reserve_ammo * 1.5), int(st["reserve"]) + int(wd.reserve_ammo * ammo_mult))
+	grenade_count = mini(5, grenade_count + add_grenades)
+	EventBus.grenade_count_changed.emit(grenade_count)
+	_emit_ammo()
+
+
+func get_ammo_state(weapon_id: String) -> Dictionary:
+	return ammo_state.get(weapon_id, {"mag": 0, "reserve": 0}).duplicate()
+
+
+func _emit_ammo() -> void:
+	if not current_weapon:
+		return
+	var st: Dictionary = ammo_state[current_weapon.weapon_id]
+	EventBus.ammo_updated.emit(int(st["mag"]), int(st["reserve"]), current_weapon.display_name)
+
+
+func _play_wpn_anim(anim_key: String) -> void:
+	if not _active_ap:
+		return
+	var full := "wpn/" + anim_key
+	if _active_ap.has_animation(full):
+		_active_ap.stop()
+		_active_ap.play(full)

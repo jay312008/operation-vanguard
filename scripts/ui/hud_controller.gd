@@ -1,0 +1,308 @@
+extends CanvasLayer
+## CoD-style tactical HUD: dynamic crosshair, hitmarker X, compass, 3D objective waypoint,
+## radio comms, killfeed, boss HP bar, interact progress bar, damage vignette, and NVG overlay.
+
+@onready var nvg_overlay: ColorRect = %NvgOverlay
+@onready var damage_vignette: ColorRect = %DamageVignette
+@onready var damage_arc: Label = %DamageArc
+@onready var crosshair_root: Control = %Crosshair
+@onready var ch_top: ColorRect = %ChTop
+@onready var ch_bot: ColorRect = %ChBot
+@onready var ch_left: ColorRect = %ChLeft
+@onready var ch_right: ColorRect = %ChRight
+@onready var hitmarker: Control = %Hitmarker
+@onready var hm_lines: Array[ColorRect] = []
+
+@onready var compass_label: Label = %CompassLabel
+@onready var obj_title: Label = %ObjTitle
+@onready var obj_sub: Label = %ObjSub
+@onready var obj_progress: Label = %ObjProgress
+@onready var waypoint_label: Label = %WaypointMarker
+
+@onready var radio_box: PanelContainer = %RadioBox
+@onready var radio_callsign: Label = %RadioCallsign
+@onready var radio_text: Label = %RadioText
+
+@onready var killfeed_box: VBoxContainer = %Killfeed
+@onready var boss_box: VBoxContainer = %BossBox
+@onready var boss_name_label: Label = %BossName
+@onready var boss_bar: ProgressBar = %BossBar
+
+@onready var interact_box: VBoxContainer = %InteractBox
+@onready var interact_label: Label = %InteractLabel
+@onready var interact_bar: ProgressBar = %InteractBar
+
+@onready var extraction_banner: PanelContainer = %ExtractionBanner
+@onready var extraction_label: Label = %ExtractionLabel
+
+@onready var health_bar: ProgressBar = %HealthBar
+@onready var health_label: Label = %HealthLabel
+@onready var stance_label: Label = %StanceLabel
+@onready var nvg_badge: Label = %NvgBadge
+
+@onready var weapon_name_label: Label = %WeaponName
+@onready var ammo_label: Label = %AmmoLabel
+@onready var frag_label: Label = %FragLabel
+@onready var reload_bar: ProgressBar = %ReloadBar
+
+var _hitmarker_timer: float = 0.0
+var _damage_flash: float = 0.0
+var _damage_source: Vector3 = Vector3.ZERO
+var _damage_arc_timer: float = 0.0
+var _radio_timer: float = 0.0
+var _health_ratio: float = 1.0
+var _world_target: Vector3 = Vector3.ZERO
+var _has_target: bool = false
+var _is_reloading: bool = false
+var _reload_elapsed: float = 0.0
+var _reload_dur: float = 1.0
+var _target_spread: float = 12.0
+var _current_spread: float = 12.0
+var _is_ads: bool = false
+var _player_ref: Node3D = null
+
+
+func _ready() -> void:
+	for c in hitmarker.get_children():
+		if c is ColorRect:
+			hm_lines.append(c)
+	hitmarker.visible = false
+	radio_box.visible = false
+	boss_box.visible = false
+	interact_box.visible = false
+	extraction_banner.visible = false
+	waypoint_label.visible = false
+	nvg_overlay.visible = false
+	reload_bar.visible = false
+	damage_arc.visible = false
+
+	EventBus.player_health_changed.connect(_on_health_changed)
+	EventBus.player_damaged_from.connect(_on_damaged_from)
+	EventBus.player_stance_changed.connect(_on_stance_changed)
+	EventBus.ammo_updated.connect(_on_ammo_updated)
+	EventBus.reloading_state_changed.connect(_on_reloading_changed)
+	EventBus.grenade_count_changed.connect(_on_grenades_changed)
+	EventBus.crosshair_spread_changed.connect(_on_spread_changed)
+	EventBus.hit_confirmed.connect(_on_hit_confirmed)
+	EventBus.enemy_killed.connect(_on_enemy_killed)
+	EventBus.objective_updated.connect(_on_objective_updated)
+	EventBus.radio_message.connect(_on_radio_message)
+	EventBus.interact_prompt_changed.connect(_on_interact_changed)
+	EventBus.extraction_timer_updated.connect(_on_extraction_timer)
+	EventBus.nvg_toggled.connect(_on_nvg_toggled)
+	EventBus.boss_health_changed.connect(_on_boss_health)
+
+
+func _process(delta: float) -> void:
+	if not _player_ref or not is_instance_valid(_player_ref):
+		var ps := get_tree().get_nodes_in_group("player")
+		if not ps.is_empty():
+			_player_ref = ps[0] as Node3D
+
+	# Crosshair spread smoothing
+	_current_spread = lerpf(_current_spread, _target_spread, clampf(delta * 16.0, 0.0, 1.0))
+	crosshair_root.visible = not _is_ads
+	ch_top.position = Vector2(-1, -_current_spread - 9)
+	ch_bot.position = Vector2(-1, _current_spread)
+	ch_left.position = Vector2(-_current_spread - 9, -1)
+	ch_right.position = Vector2(_current_spread, -1)
+
+	# Hitmarker fade
+	if _hitmarker_timer > 0.0:
+		_hitmarker_timer -= delta
+		hitmarker.visible = _hitmarker_timer > 0.0
+		hitmarker.modulate.a = clampf(_hitmarker_timer / 0.14, 0.0, 1.0)
+
+	# Damage vignette (flash + low HP pulse)
+	_damage_flash = maxf(0.0, _damage_flash - delta * 2.2)
+	var low_hp := clampf((0.45 - _health_ratio) / 0.45, 0.0, 1.0)
+	var pulse := (0.65 + 0.35 * sin(Time.get_ticks_msec() * 0.008)) if low_hp > 0.0 else 0.0
+	damage_vignette.color = Color(0.65, 0.02, 0.02, clampf(_damage_flash * 0.42 + low_hp * pulse * 0.35, 0.0, 0.65))
+
+	# Directional damage indicator
+	if _damage_arc_timer > 0.0 and _player_ref:
+		_damage_arc_timer -= delta
+		damage_arc.visible = true
+		var fwd := -_player_ref.global_transform.basis.z
+		var right := _player_ref.global_transform.basis.x
+		var to_src := (_damage_source - _player_ref.global_position)
+		to_src.y = 0.0
+		if to_src.length_squared() > 0.01:
+			to_src = to_src.normalized()
+			var f_dot := fwd.dot(to_src)
+			var r_dot := right.dot(to_src)
+			if absf(r_dot) > absf(f_dot):
+				damage_arc.text = "◀" if r_dot < 0.0 else "▶"
+			else:
+				damage_arc.text = "▲" if f_dot > 0.0 else "▼"
+		damage_arc.modulate.a = clampf(_damage_arc_timer / 0.6, 0.0, 1.0)
+	else:
+		damage_arc.visible = false
+
+	# Radio banner timeout
+	if _radio_timer > 0.0:
+		_radio_timer -= delta
+		if _radio_timer <= 0.0:
+			radio_box.visible = false
+
+	# Reload progress bar
+	if _is_reloading:
+		_reload_elapsed += delta
+		reload_bar.visible = true
+		reload_bar.value = clampf(_reload_elapsed / maxf(0.1, _reload_dur), 0.0, 1.0) * 100.0
+	else:
+		reload_bar.visible = false
+
+	# Compass heading & 3D projected objective waypoint
+	_update_compass_and_waypoint()
+
+
+func _update_compass_and_waypoint() -> void:
+	if not _player_ref or not is_instance_valid(_player_ref):
+		return
+	var yaw_deg := wrapf(-_player_ref.rotation_degrees.y, 0.0, 360.0)
+	var cardinal := "N"
+	if yaw_deg >= 337.5 or yaw_deg < 22.5:
+		cardinal = "N"
+	elif yaw_deg < 67.5:
+		cardinal = "NE"
+	elif yaw_deg < 112.5:
+		cardinal = "E"
+	elif yaw_deg < 157.5:
+		cardinal = "SE"
+	elif yaw_deg < 202.5:
+		cardinal = "S"
+	elif yaw_deg < 247.5:
+		cardinal = "SW"
+	elif yaw_deg < 292.5:
+		cardinal = "W"
+	else:
+		cardinal = "NW"
+	var obj_tag := ""
+	if _has_target:
+		var dist := int(_player_ref.global_position.distance_to(_world_target))
+		obj_tag = "   |   ◆ OBJ %dm" % dist
+	compass_label.text = "%03d°  %s%s" % [int(yaw_deg), cardinal, obj_tag]
+
+	var cam := get_viewport().get_camera_3d()
+	if _has_target and cam:
+		var target_top := _world_target + Vector3.UP * 2.1
+		if not cam.is_position_behind(target_top):
+			var screen_pos := cam.unproject_position(target_top)
+			var vp_size := get_viewport().get_visible_rect().size
+			screen_pos.x = clampf(screen_pos.x, 40.0, vp_size.x - 40.0)
+			screen_pos.y = clampf(screen_pos.y, 80.0, vp_size.y - 80.0)
+			waypoint_label.visible = true
+			waypoint_label.position = screen_pos - waypoint_label.size * 0.5
+			waypoint_label.text = "◆\n%dm" % int(_player_ref.global_position.distance_to(_world_target))
+		else:
+			waypoint_label.visible = false
+	else:
+		waypoint_label.visible = false
+
+
+func _on_health_changed(current: float, max_hp: float) -> void:
+	_health_ratio = clampf(current / maxf(1.0, max_hp), 0.0, 1.0)
+	health_bar.value = _health_ratio * 100.0
+	health_label.text = "%d" % ceili(maxf(0.0, current))
+
+
+func _on_damaged_from(source_pos: Vector3, _amount: float) -> void:
+	_damage_flash = 1.0
+	_damage_source = source_pos
+	_damage_arc_timer = 0.85
+
+
+func _on_stance_changed(stance_name: String) -> void:
+	stance_label.text = stance_name
+
+
+func _on_ammo_updated(mag: int, reserve: int, wname: String) -> void:
+	weapon_name_label.text = wname
+	ammo_label.text = "%02d / %03d" % [mag, reserve]
+
+
+func _on_reloading_changed(is_rel: bool, duration: float) -> void:
+	_is_reloading = is_rel
+	_reload_elapsed = 0.0
+	_reload_dur = maxf(0.1, duration)
+
+
+func _on_grenades_changed(count: int) -> void:
+	frag_label.text = "FRAG [G]: %d" % count
+
+
+func _on_spread_changed(spread_px: float, ads: bool) -> void:
+	_target_spread = spread_px
+	_is_ads = ads
+
+
+func _on_hit_confirmed(is_headshot: bool, is_kill: bool, _damage: float) -> void:
+	_hitmarker_timer = 0.16 if not is_kill else 0.24
+	var col := Color(1.0, 1.0, 1.0)
+	if is_kill:
+		col = Color(1.0, 0.22, 0.18)
+	elif is_headshot:
+		col = Color(1.0, 0.82, 0.18)
+	for rect in hm_lines:
+		rect.color = col
+	hitmarker.visible = true
+
+
+func _on_enemy_killed(enemy_name: String, is_headshot: bool, _pos: Vector3) -> void:
+	var row := Label.new()
+	row.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	row.text = "%s  %s" % ["[HEADSHOT]" if is_headshot else "[ELIM]", enemy_name]
+	row.add_theme_color_override("font_color", Color(1.0, 0.82, 0.25) if is_headshot else Color(0.92, 0.94, 0.96))
+	row.add_theme_font_size_override("font_size", 13)
+	killfeed_box.add_child(row)
+	if killfeed_box.get_child_count() > 5:
+		killfeed_box.get_child(0).queue_free()
+	var rid := row.get_instance_id()
+	get_tree().create_timer(4.2).timeout.connect(func() -> void:
+		if is_instance_id_valid(rid) and is_instance_valid(row):
+			row.queue_free()
+	, CONNECT_ONE_SHOT)
+
+
+func _on_objective_updated(title: String, subtitle: String, progress_text: String, world_target: Vector3, has_target: bool) -> void:
+	obj_title.text = title
+	obj_sub.text = subtitle
+	obj_progress.text = progress_text
+	_world_target = world_target
+	_has_target = has_target
+
+
+func _on_radio_message(callsign: String, text: String, duration: float) -> void:
+	radio_callsign.text = "[%s]" % callsign
+	radio_text.text = text
+	radio_box.visible = true
+	_radio_timer = maxf(1.5, duration)
+	AudioManager.play_ui("radio_squelch", -5.0, 0.04)
+
+
+func _on_interact_changed(is_vis: bool, text: String, progress: float) -> void:
+	interact_box.visible = is_vis
+	interact_label.text = text
+	interact_bar.visible = progress > 0.0
+	interact_bar.value = clampf(progress, 0.0, 1.0) * 100.0
+
+
+func _on_extraction_timer(active: bool, seconds_left: float) -> void:
+	extraction_banner.visible = active
+	if active:
+		var secs := ceili(maxf(0.0, seconds_left))
+		extraction_label.text = "EXTRACTION ARRIVING  —  00:%02d" % secs
+
+
+func _on_nvg_toggled(enabled: bool) -> void:
+	nvg_overlay.visible = enabled
+	nvg_badge.text = "NVG [N]: ON" if enabled else "NVG [N]: OFF"
+	nvg_badge.add_theme_color_override("font_color", Color(0.35, 1.0, 0.45) if enabled else Color(0.65, 0.72, 0.78))
+
+
+func _on_boss_health(is_vis: bool, bname: String, current: float, max_hp: float) -> void:
+	boss_box.visible = is_vis
+	if is_vis:
+		boss_name_label.text = bname
+		boss_bar.value = clampf(current / maxf(1.0, max_hp), 0.0, 1.0) * 100.0

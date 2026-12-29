@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="MissionData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/mission_data.gd" id="1_md"]
+
+[resource]
+script = ExtResource("1_md")
+mission_id = "m01_daybreak"
+codename = "OP DAYBREAK"
+location = "URBAN OUTPOST"
+time_of_day = "DAYLIGHT"
+briefing = "Hostile infantry occupy the outer plaza checkpoint. Neutralize the patrol, destroy their comms relay, hold off the north alley reinforcement squad, and reach the extraction flare."
+scene_path = "res://scenes/levels/mission_01_daybreak.tscn"
+par_time_sec = 180.0

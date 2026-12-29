@@ -1,0 +1,304 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/main_menu.gd" id="1_mm"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel"]
+bg_color = Color(0.08, 0.1, 0.13, 0.94)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.88, 0.66, 0.22, 0.85)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+content_margin_left = 20.0
+content_margin_top = 18.0
+content_margin_right = 20.0
+content_margin_bottom = 18.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_accent_btn"]
+bg_color = Color(0.82, 0.56, 0.14, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+content_margin_left = 18.0
+content_margin_top = 10.0
+content_margin_right = 18.0
+content_margin_bottom = 10.0
+
+[node name="MainMenu" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_mm")
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.06, 0.075, 0.1, 1)
+
+[node name="TopAccent" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 4.0
+grow_horizontal = 2
+color = Color(0.92, 0.66, 0.2, 0.95)
+
+[node name="Margin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 48
+theme_override_constants/margin_top = 36
+theme_override_constants/margin_right = 48
+theme_override_constants/margin_bottom = 36
+
+[node name="Layout" type="HBoxContainer" parent="Margin"]
+layout_mode = 2
+theme_override_constants/separation = 40
+
+[node name="LeftCol" type="VBoxContainer" parent="Margin/Layout"]
+custom_minimum_size = Vector2(360, 0)
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="Eyebrow" type="Label" parent="Margin/Layout/LeftCol"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.92, 0.68, 0.24, 1)
+theme_override_font_size = 13
+text = "TASK FORCE // TACTICAL FPS CAMPAIGN"
+
+[node name="Title" type="Label" parent="Margin/Layout/LeftCol"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.96, 0.97, 0.98, 1)
+theme_override_font_size = 46
+text = "OPERATION
+VANGUARD"
+
+[node name="Subtitle" type="Label" parent="Margin/Layout/LeftCol"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.68, 0.74, 0.8, 1)
+theme_override_font_size = 14
+text = "3 Operations • Rigged Mixamo Squad AI • M4A1 / M9 / M870"
+
+[node name="Spacer1" type="Control" parent="Margin/Layout/LeftCol"]
+custom_minimum_size = Vector2(0, 12)
+layout_mode = 2
+
+[node name="PlayButton" type="Button" parent="Margin/Layout/LeftCol"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 50)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.06, 0.07, 0.09, 1)
+theme_override_font_size = 18
+theme_override_styles/normal = SubResource("StyleBoxFlat_accent_btn")
+text = "START CAMPAIGN"
+
+[node name="DiffRow" type="HBoxContainer" parent="Margin/Layout/LeftCol"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="DiffLabel" type="Label" parent="Margin/Layout/LeftCol/DiffRow"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.8, 0.84, 0.88, 1)
+text = "DIFFICULTY"
+
+[node name="DifficultyOption" type="OptionButton" parent="Margin/Layout/LeftCol/DiffRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="SettingsButton" type="Button" parent="Margin/Layout/LeftCol"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+text = "SETTINGS"
+
+[node name="ControlsButton" type="Button" parent="Margin/Layout/LeftCol"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+text = "CONTROLS"
+
+[node name="QuitButton" type="Button" parent="Margin/Layout/LeftCol"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+text = "QUIT TO DESKTOP"
+
+[node name="RightCol" type="VBoxContainer" parent="Margin/Layout"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 14
+
+[node name="OpsHeading" type="Label" parent="Margin/Layout/RightCol"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.92, 0.68, 0.24, 1)
+theme_override_font_size = 16
+text = "SELECT OPERATION"
+
+[node name="MissionCards" type="VBoxContainer" parent="Margin/Layout/RightCol"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 12
+
+[node name="SettingsPanel" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -220.0
+offset_top = -180.0
+offset_right = 220.0
+offset_bottom = 180.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+
+[node name="VBox" type="VBoxContainer" parent="SettingsPanel"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Heading" type="Label" parent="SettingsPanel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.72, 0.24, 1)
+theme_override_font_size = 20
+text = "SETTINGS"
+
+[node name="SensRow" type="HBoxContainer" parent="SettingsPanel/VBox"]
+layout_mode = 2
+
+[node name="L" type="Label" parent="SettingsPanel/VBox/SensRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Mouse Sensitivity"
+
+[node name="SensValue" type="Label" parent="SettingsPanel/VBox/SensRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "0.0022"
+
+[node name="SensSlider" type="HSlider" parent="SettingsPanel/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+min_value = 0.0005
+max_value = 0.008
+step = 0.0001
+value = 0.0022
+
+[node name="FovRow" type="HBoxContainer" parent="SettingsPanel/VBox"]
+layout_mode = 2
+
+[node name="L" type="Label" parent="SettingsPanel/VBox/FovRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Field of View"
+
+[node name="FovValue" type="Label" parent="SettingsPanel/VBox/FovRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "75°"
+
+[node name="FovSlider" type="HSlider" parent="SettingsPanel/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+min_value = 60.0
+max_value = 100.0
+step = 1.0
+value = 75.0
+
+[node name="MasterLabel" type="Label" parent="SettingsPanel/VBox"]
+layout_mode = 2
+text = "Master Volume"
+
+[node name="MasterSlider" type="HSlider" parent="SettingsPanel/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+max_value = 1.0
+step = 0.05
+value = 0.85
+
+[node name="SfxLabel" type="Label" parent="SettingsPanel/VBox"]
+layout_mode = 2
+text = "SFX / Weapons Volume"
+
+[node name="SfxSlider" type="HSlider" parent="SettingsPanel/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+max_value = 1.0
+step = 0.05
+value = 0.9
+
+[node name="InvertYCheck" type="CheckButton" parent="SettingsPanel/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Invert Y-Axis"
+
+[node name="CloseSettingsBtn" type="Button" parent="SettingsPanel/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "SAVE & CLOSE"
+
+[node name="ControlsPanel" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -220.0
+offset_top = -180.0
+offset_right = 220.0
+offset_bottom = 180.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+
+[node name="VBox" type="VBoxContainer" parent="ControlsPanel"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Heading" type="Label" parent="ControlsPanel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.72, 0.24, 1)
+theme_override_font_size = 20
+text = "CONTROLS"
+
+[node name="Body" type="Label" parent="ControlsPanel/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_font_size = 14
+text = "WASD — Move        SPACE — Jump
+SHIFT — Sprint     C / CTRL — Crouch & Slide
+LMB — Fire         RMB — Aim Down Sights (ADS)
+R — Reload         1 / 2 / 3 / Wheel — Switch Weapon
+G — Frag Grenade   V — Tactical Melee
+E — Interact / Hold to Plant C4 or Hack Intel
+N — Night Vision Goggles (NVG)
+ESC — Pause Menu"
+
+[node name="CloseControlsBtn" type="Button" parent="ControlsPanel/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "CLOSE"

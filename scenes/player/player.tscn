@@ -1,0 +1,61 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/player/player_controller.gd" id="1_pc"]
+[ext_resource type="Script" path="res://scripts/player/camera_rig.gd" id="2_cr"]
+[ext_resource type="Script" path="res://scripts/player/weapon_controller.gd" id="3_wc"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_player"]
+radius = 0.38
+height = 1.8
+
+[node name="Player" type="CharacterBody3D" groups=["player"]]
+collision_layer = 2
+collision_mask = 5
+script = ExtResource("1_pc")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
+shape = SubResource("CapsuleShape3D_player")
+
+[node name="Head" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.58, 0)
+
+[node name="CameraRig" type="Node3D" parent="Head" node_paths=PackedStringArray("camera")]
+script = ExtResource("2_cr")
+camera = NodePath("Camera3D")
+
+[node name="Camera3D" type="Camera3D" parent="Head/CameraRig"]
+current = true
+fov = 75.0
+near = 0.05
+far = 350.0
+
+[node name="NvgLight" type="OmniLight3D" parent="Head/CameraRig"]
+light_color = Color(0.55, 1, 0.65, 1)
+light_energy = 0.0
+omni_range = 28.0
+
+[node name="InteractRay" type="RayCast3D" parent="Head/CameraRig"]
+target_position = Vector3(0, 0, -3.4)
+collision_mask = 16
+collide_with_areas = true
+collide_with_bodies = false
+
+[node name="WeaponController" type="Node3D" parent="Head/CameraRig"]
+script = ExtResource("3_wc")
+camera_rig_path = NodePath("..")
+
+[node name="ModelPivot" type="Node3D" parent="Head/CameraRig/WeaponController"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.24, -0.26, -0.52)
+
+[node name="MuzzleLight" type="OmniLight3D" parent="Head/CameraRig/WeaponController/ModelPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.14, -0.7)
+light_color = Color(1, 0.72, 0.28, 1)
+light_energy = 0.0
+omni_range = 8.0
+
+[node name="MuzzleSprite" type="Sprite3D" parent="Head/CameraRig/WeaponController/ModelPivot"]
+transform = Transform3D(0.35, 0, 0, 0, 0.35, 0, 0, 0, 0.35, 0, 0.14, -0.62)
+visible = false
+billboard = 1
+shaded = false

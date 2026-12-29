@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/weapon_data.gd" id="1_wd"]
+
+[resource]
+script = ExtResource("1_wd")
+weapon_id = "m870"
+display_name = "M870 BREACHER"
+slot_index = 2
+category = "SHOTGUN"
+damage = 16.0
+headshot_multiplier = 1.8
+fire_rate = 0.72
+is_automatic = false
+magazine_size = 6
+reserve_ammo = 30
+reload_time = 1.95
+pellets = 8
+hip_spread_deg = 5.2
+ads_spread_deg = 3.4
+recoil_pitch = 3.8
+recoil_yaw = 1.2
+ads_fov = 60.0
+shot_range = 42.0
+hip_position = Vector3(0.24, -0.25, -0.50)
+ads_position = Vector3(0.0, -0.15, -0.38)
+fire_sfx_key = "shotgun"
+model_path = "res://assets/weapons/shotgun/Shotgun_1.glb"
+albedo_path = ""
+fire_anim_fbx = ""
+reload_anim_fbx = ""
+base_pose_fbx = ""
+arms_base_fbx = ""
+arms_fire_fbx = ""
+arms_reload_fbx = ""
+arms_draw_fbx = ""

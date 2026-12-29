@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="MissionData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/mission_data.gd" id="1_md"]
+
+[resource]
+script = ExtResource("1_md")
+mission_id = "m03_blackout"
+codename = "OP BLACKOUT"
+location = "NIGHT CITADEL"
+time_of_day = "NIGHT OPS"
+briefing = "Engage Night Vision (N) and breach the moonlit citadel. Plant C4 on Anti-Air Radars Alpha and Bravo, then defend the elevated helipad for 45 seconds until airlift extraction arrives."
+scene_path = "res://scenes/levels/mission_03_blackout.tscn"
+par_time_sec = 260.0
