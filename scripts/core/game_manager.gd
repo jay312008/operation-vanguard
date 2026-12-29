@@ -74,11 +74,16 @@ func start_mission(index: int) -> void:
 	set_paused(false)
 	reset_stats()
 	is_mission_active = true
-	var mission := get_current_mission()
-	if mission:
-		var path := str(mission.get("scene_path"))
-		if ResourceLoader.exists(path):
-			get_tree().change_scene_to_file(path)
+	if MultiplayerManager and MultiplayerManager.is_connected_mp and MultiplayerManager.is_host:
+		MultiplayerManager.broadcast_mission_start(current_mission_index)
+	if ResourceLoader.exists("res://scenes/ui/loading_screen.tscn"):
+		get_tree().change_scene_to_file("res://scenes/ui/loading_screen.tscn")
+	else:
+		var mission := get_current_mission()
+		if mission:
+			var path := str(mission.get("scene_path"))
+			if ResourceLoader.exists(path):
+				get_tree().change_scene_to_file(path)
 
 
 func restart_current_mission() -> void:

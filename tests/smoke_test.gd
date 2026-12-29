@@ -37,7 +37,7 @@ func _assert(cond: bool, label: String) -> void:
 
 
 func _check_autoloads() -> void:
-	for name in ["CollisionLayers", "EventBus", "SettingsManager", "AudioManager", "GameManager"]:
+	for name in ["CollisionLayers", "EventBus", "SettingsManager", "AudioManager", "GameManager", "MultiplayerManager"]:
 		var node := root.get_node_or_null(name)
 		_assert(node != null, "Autoload loaded: " + name)
 
@@ -75,6 +75,8 @@ func _check_rig_and_clips() -> void:
 
 func _check_scene_loads() -> void:
 	for path in [
+		"res://scenes/ui/splash_screen.tscn",
+		"res://scenes/ui/loading_screen.tscn",
 		"res://scenes/ui/main_menu.tscn",
 		"res://scenes/ui/hud.tscn",
 		"res://scenes/ui/pause_menu.tscn",

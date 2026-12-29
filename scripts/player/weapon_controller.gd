@@ -325,6 +325,11 @@ func _update_viewmodel_pose(delta: float) -> void:
 	EventBus.crosshair_spread_changed.emit(clampf(8.0 + spread_deg * 5.2, 8.0, 56.0), is_ads)
 
 
+func set_viewmodel_visible(vis: bool) -> void:
+	if model_pivot:
+		model_pivot.visible = vis
+
+
 func try_fire() -> bool:
 	if not current_weapon or is_reloading or _fire_timer > 0.0:
 		return false
@@ -341,6 +346,8 @@ func try_fire() -> bool:
 	_bloom_deg = minf(4.5, _bloom_deg + (0.45 if is_ads else 0.85))
 	GameManager.record_shot_fired()
 	_emit_ammo()
+	if _player_ref and _player_ref.has_method("notify_weapon_fired"):
+		_player_ref.notify_weapon_fired()
 
 	# Audio
 	if current_weapon.fire_sfx_key == "rifle_segments":
@@ -379,18 +386,20 @@ func _fire_hitscan_pellets() -> void:
 	if not is_inside_tree():
 		return
 	var space := get_world_3d().direct_space_state
-	var origin := global_position
-	var fwd := -global_transform.basis.z
-	var right := global_transform.basis.x
-	var up := global_transform.basis.y
+	var active_cam := get_viewport().get_camera_3d()
+	var origin := active_cam.global_position if active_cam else global_position
+	var fwd := -active_cam.global_transform.basis.z if active_cam else -global_transform.basis.z
+	var right := active_cam.global_transform.basis.x if active_cam else global_transform.basis.x
+	var up := active_cam.global_transform.basis.y if active_cam else global_transform.basis.y
 	var world_root := get_tree().current_scene if get_tree().current_scene else get_parent()
-	var muzzle_world := muzzle_light.global_position if muzzle_light else origin + fwd * 0.6
+	var muzzle_world := muzzle_light.global_position if (muzzle_light and model_pivot.visible) else (global_position + fwd * 0.7)
 
 	var spread_deg := (current_weapon.ads_spread_deg if is_ads else current_weapon.hip_spread_deg) + _bloom_deg * 0.55
 	var exclude: Array[RID] = []
 	if _player_ref:
 		exclude.append(_player_ref.get_rid())
 
+	var last_hit_pos := origin + fwd * current_weapon.shot_range
 	for _p in range(current_weapon.pellets):
 		var sx := deg_to_rad(randf_range(-spread_deg, spread_deg))
 		var sy := deg_to_rad(randf_range(-spread_deg, spread_deg))
@@ -409,6 +418,7 @@ func _fire_hitscan_pellets() -> void:
 			continue
 
 		var hit_pos: Vector3 = hit["position"]
+		last_hit_pos = hit_pos
 		var hit_normal: Vector3 = hit["normal"]
 		var collider = hit["collider"]
 
@@ -432,6 +442,8 @@ func _fire_hitscan_pellets() -> void:
 				ImpactVFX.spawn_surface_impact(world_root, hit_pos, hit_normal)
 		elif world_root:
 			ImpactVFX.spawn_surface_impact(world_root, hit_pos, hit_normal)
+	if MultiplayerManager and MultiplayerManager.is_connected_mp:
+		MultiplayerManager.broadcast_shot(muzzle_world, last_hit_pos)
 
 
 func start_reload() -> void:

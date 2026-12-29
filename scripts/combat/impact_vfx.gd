@@ -57,31 +57,76 @@ static func spawn_blood_impact(parent: Node, hit_pos: Vector3, hit_normal: Vecto
 static func spawn_explosion(parent: Node, world_pos: Vector3, radius: float = 8.0) -> void:
 	if not parent or not parent.is_inside_tree():
 		return
-	# Fireball burst
-	var fire := _make_particles(parent, world_pos + Vector3.UP * 0.4, Vector3.UP, Color(1.0, 0.48, 0.08), 32, 10.5, 0.45, 0.65)
-	fire.spread = 110.0
-	fire.gravity = Vector3(0.0, 2.5, 0.0)
-	_auto_free(parent, fire, 1.2)
+	_ensure_textures()
 
-	# Dark smoke plume
-	var smoke := _make_particles(parent, world_pos + Vector3.UP * 0.6, Vector3.UP, Color(0.16, 0.15, 0.14), 22, 5.5, 0.85, 1.35)
-	smoke.spread = 80.0
-	smoke.gravity = Vector3(0.0, 3.2, 0.0)
-	_auto_free(parent, smoke, 1.9)
+	# 1. Expanding glowing shockwave fireball sphere
+	var shock := MeshInstance3D.new()
+	var smesh := SphereMesh.new()
+	smesh.radius = 0.75
+	smesh.height = 1.5
+	shock.mesh = smesh
+	var smat := StandardMaterial3D.new()
+	smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	smat.albedo_color = Color(1.0, 0.62, 0.16, 0.88)
+	smat.emission_enabled = true
+	smat.emission = Color(1.0, 0.55, 0.12)
+	smat.emission_energy_multiplier = 4.5
+	shock.material_override = smat
+	shock.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(shock)
+	shock.global_position = world_pos + Vector3.UP * 0.45
+	var stw := parent.create_tween()
+	if stw:
+		stw.set_parallel(true)
+		stw.tween_property(shock, "scale", Vector3.ONE * (radius * 0.65), 0.32).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+		stw.tween_property(smat, "albedo_color:a", 0.0, 0.34)
+		stw.chain().tween_callback(shock.queue_free)
+	else:
+		_auto_free(parent, shock, 0.35)
 
-	# Brief bright flash light
+	# 2. Intense core fire burst
+	var fire := _make_particles(parent, world_pos + Vector3.UP * 0.4, Vector3.UP, Color(1.0, 0.52, 0.08), 42, 12.5, 0.52, 0.72)
+	fire.spread = 120.0
+	fire.gravity = Vector3(0.0, 2.8, 0.0)
+	_auto_free(parent, fire, 1.3)
+
+	# 3. High-velocity glowing shrapnel / debris sparks
+	var debris := _make_particles(parent, world_pos + Vector3.UP * 0.3, Vector3.UP, Color(1.0, 0.88, 0.42), 34, 16.0, 0.14, 0.95)
+	debris.spread = 95.0
+	debris.gravity = Vector3(0.0, -14.5, 0.0)
+	_auto_free(parent, debris, 1.4)
+
+	# 4. Thick dark rising smoke column
+	var smoke := _make_particles(parent, world_pos + Vector3.UP * 0.7, Vector3.UP, Color(0.14, 0.13, 0.13), 28, 6.2, 1.05, 1.85)
+	smoke.spread = 75.0
+	smoke.gravity = Vector3(0.0, 3.6, 0.0)
+	_auto_free(parent, smoke, 2.3)
+
+	# 5. Ground scorch decal
+	if _bullethole_tex:
+		var scorch := Decal.new()
+		scorch.texture_albedo = _bullethole_tex
+		scorch.modulate = Color(0.1, 0.08, 0.07, 0.85)
+		scorch.size = Vector3(radius * 0.55, 1.2, radius * 0.55)
+		scorch.cull_mask = 1
+		parent.add_child(scorch)
+		scorch.global_position = world_pos + Vector3.UP * 0.05
+		_auto_free(parent, scorch, 24.0)
+
+	# 6. Bright flash OmniLight3D
 	var light := OmniLight3D.new()
 	light.light_color = Color(1.0, 0.62, 0.22)
-	light.light_energy = 10.0
-	light.omni_range = radius * 2.2
+	light.light_energy = 14.0
+	light.omni_range = radius * 2.6
 	parent.add_child(light)
-	light.global_position = world_pos + Vector3.UP * 0.8
+	light.global_position = world_pos + Vector3.UP * 0.9
 	var tween := parent.create_tween()
 	if tween:
-		tween.tween_property(light, "light_energy", 0.0, 0.42)
+		tween.tween_property(light, "light_energy", 0.0, 0.48)
 		tween.tween_callback(light.queue_free)
 	else:
-		_auto_free(parent, light, 0.45)
+		_auto_free(parent, light, 0.5)
 
 
 static func _make_particles(

@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
+	<title>$GODOT_PROJECT_NAME</title>
+	<style>
+		html, body, #canvas { margin: 0; padding: 0; border: 0; }
+		body {
+			color: #eef2f6;
+			background: radial-gradient(circle at 50% 38%, #1a2433 0%, #090d13 78%);
+			overflow: hidden;
+			touch-action: none;
+			font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+		}
+		#canvas { display: block; }
+		#canvas:focus { outline: none; }
+		#status {
+			position: absolute; inset: 0;
+			display: flex; flex-direction: column; align-items: center; justify-content: center;
+			background: radial-gradient(circle at 50% 42%, rgba(240,168,46,0.16), rgba(9,13,19,0.98) 65%);
+			z-index: 10;
+		}
+		#status-logo {
+			width: 148px; height: 148px; border-radius: 18px;
+			box-shadow: 0 0 42px rgba(242, 178, 48, 0.35);
+			border: 2px solid rgba(242, 178, 48, 0.7);
+			animation: pulse 2s ease-in-out infinite;
+		}
+		@keyframes pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.04); } }
+		#status-title {
+			margin-top: 20px; font-size: 30px; font-weight: 800; letter-spacing: 5px;
+			color: #f6f8fb; text-transform: uppercase;
+		}
+		#status-sub {
+			margin-top: 6px; font-size: 13px; letter-spacing: 3px; color: #f0b238;
+		}
+		#status-progress {
+			width: min(420px, 82vw); height: 10px; margin-top: 22px;
+			appearance: none; border: 1px solid rgba(240,178,56,0.55); border-radius: 3px;
+			background: #10161f; overflow: hidden;
+		}
+		#status-progress::-webkit-progress-bar { background: #10161f; }
+		#status-progress::-webkit-progress-value { background: linear-gradient(90deg, #d98218, #f7c948); }
+		#status-notice {
+			display: none; max-width: 460px; margin-top: 16px; padding: 12px 16px;
+			background: rgba(140, 24, 24, 0.85); border: 1px solid #ff5544; border-radius: 6px;
+			font-size: 14px; text-align: center;
+		}
+	</style>
+	$GODOT_HEAD_INCLUDE
+	<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+</head>
+<body>
+	<canvas id="canvas">Your browser does not support HTML5 Canvas / WebGL 2.</canvas>
+	<div id="status">
+		<img id="status-logo" src="index.icon.png" alt="Operation Vanguard">
+		<div id="status-title">OPERATION VANGUARD</div>
+		<div id="status-sub">LOADING TACTICAL ASSETS...</div>
+		<progress id="status-progress" value="0" max="100"></progress>
+		<div id="status-notice"></div>
+	</div>
+
+	<script>
+		// Lightweight PeerJS WebRTC bridge for Internet Co-op Multiplayer
+		window.VanguardNet = (function () {
+			let peer = null;
+			let conns = [];
+			let inbox = [];
+			let state = { role: 'offline', room: '', status: 'OFFLINE', peers: 0 };
+
+			function bindConn(c) {
+				c.on('open', () => {
+					if (!conns.includes(c)) conns.push(c);
+					state.peers = conns.length;
+					state.status = 'CONNECTED (' + (conns.length + 1) + ' PLAYERS)';
+					inbox.push(JSON.stringify({ t: 'peer_open', id: c.peer }));
+				});
+				c.on('data', (data) => {
+					if (typeof data === 'string') inbox.push(data);
+					else inbox.push(JSON.stringify(data));
+				});
+				c.on('close', () => {
+					conns = conns.filter((x) => x !== c);
+					state.peers = conns.length;
+					state.status = conns.length > 0 ? ('CONNECTED (' + (conns.length + 1) + ' PLAYERS)') : 'WAITING FOR SQUAD...';
+					inbox.push(JSON.stringify({ t: 'peer_close', id: c.peer }));
+				});
+			}
+
+			return {
+				host: function (roomCode) {
+					this.disconnect();
+					if (typeof Peer === 'undefined') { state.status = 'PEERJS OFFLINE'; return; }
+					state = { role: 'host', room: roomCode, status: 'CREATING ROOM...', peers: 0 };
+					peer = new Peer(roomCode, { debug: 0 });
+					peer.on('open', (id) => { state.room = id; state.status = 'HOSTING: ' + id + ' (WAITING)'; });
+					peer.on('connection', (c) => bindConn(c));
+					peer.on('error', (err) => { state.status = 'ERR: ' + (err.type || err.message); });
+				},
+				join: function (roomCode) {
+					this.disconnect();
+					if (typeof Peer === 'undefined') { state.status = 'PEERJS OFFLINE'; return; }
+					state = { role: 'client', room: roomCode, status: 'CONNECTING TO ' + roomCode + '...', peers: 0 };
+					peer = new Peer(undefined, { debug: 0 });
+					peer.on('open', () => {
+						const c = peer.connect(roomCode, { reliable: false });
+						bindConn(c);
+					});
+					peer.on('error', (err) => { state.status = 'ERR: ' + (err.type || err.message); });
+				},
+				send: function (jsonStr) {
+					for (let i = 0; i < conns.length; i++) {
+						if (conns[i].open) conns[i].send(jsonStr);
+					}
+				},
+				poll: function () {
+					if (inbox.length === 0) return '';
+					const out = JSON.stringify(inbox);
+					inbox = [];
+					return out;
+				},
+				status: function () { return JSON.stringify(state); },
+				disconnect: function () {
+					conns.forEach((c) => { try { c.close(); } catch (e) {} });
+					conns = [];
+					if (peer) { try { peer.destroy(); } catch (e) {} peer = null; }
+					inbox = [];
+					state = { role: 'offline', room: '', status: 'OFFLINE', peers: 0 };
+				}
+			};
+		})();
+	</script>
+
+	<script src="$GODOT_URL"></script>
+	<script>
+		const GODOT_CONFIG = $GODOT_CONFIG;
+		const engine = new Engine(GODOT_CONFIG);
+		const statusOverlay = document.getElementById('status');
+		const statusProgress = document.getElementById('status-progress');
+		const statusSub = document.getElementById('status-sub');
+		const statusNotice = document.getElementById('status-notice');
+
+		engine.startGame({
+			onProgress: function (current, total) {
+				if (current > 0 && total > 0) {
+					const pct = Math.min(100, Math.round((current / total) * 100));
+					statusProgress.value = pct;
+					statusSub.textContent = 'LOADING TACTICAL ASSETS... ' + pct + '%';
+				}
+			}
+		}).then(() => {
+			statusOverlay.style.display = 'none';
+		}).catch((err) => {
+			statusSub.textContent = 'INITIALIZATION FAILED';
+			statusNotice.style.display = 'block';
+			statusNotice.textContent = err.message || String(err);
+		});
+	</script>
+</body>
+</html>

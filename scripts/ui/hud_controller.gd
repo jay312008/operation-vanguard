@@ -91,6 +91,145 @@ func _ready() -> void:
 	EventBus.extraction_timer_updated.connect(_on_extraction_timer)
 	EventBus.nvg_toggled.connect(_on_nvg_toggled)
 	EventBus.boss_health_changed.connect(_on_boss_health)
+	SettingsManager.settings_changed.connect(_refresh_touch_visibility)
+	_build_touch_controls()
+	_refresh_touch_visibility()
+
+
+var _touch_root: Control = null
+
+
+func _refresh_touch_visibility() -> void:
+	if not _touch_root:
+		return
+	match SettingsManager.touch_controls_mode:
+		1:
+			_touch_root.visible = true
+		2:
+			_touch_root.visible = false
+		_:
+			_touch_root.visible = DisplayServer.is_touchscreen_available()
+
+
+func _build_touch_controls() -> void:
+	_touch_root = Control.new()
+	_touch_root.name = "TouchControls"
+	_touch_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_touch_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_touch_root)
+
+	# Left movement D-Pad (W/A/S/D)
+	var pad := Control.new()
+	pad.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	pad.offset_left = 24
+	pad.offset_top = -268
+	pad.offset_right = 216
+	pad.offset_bottom = -104
+	_touch_root.add_child(pad)
+
+	_make_touch_btn(pad, "▲", Vector2(64, 0), Vector2(60, 52), Color(0.12, 0.16, 0.22, 0.72), func(down: bool) -> void:
+		_set_touch_move_axis(0, -1.0 if down else 0.0, true)
+	)
+	_make_touch_btn(pad, "▼", Vector2(64, 108), Vector2(60, 52), Color(0.12, 0.16, 0.22, 0.72), func(down: bool) -> void:
+		_set_touch_move_axis(0, 1.0 if down else 0.0, true)
+	)
+	_make_touch_btn(pad, "◀", Vector2(0, 54), Vector2(60, 52), Color(0.12, 0.16, 0.22, 0.72), func(down: bool) -> void:
+		_set_touch_move_axis(-1.0 if down else 0.0, 0, false)
+	)
+	_make_touch_btn(pad, "▶", Vector2(128, 54), Vector2(60, 52), Color(0.12, 0.16, 0.22, 0.72), func(down: bool) -> void:
+		_set_touch_move_axis(1.0 if down else 0.0, 0, false)
+	)
+
+	# Right combat action cluster
+	var acts := Control.new()
+	acts.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	acts.offset_left = -290
+	acts.offset_top = -310
+	acts.offset_right = -18
+	acts.offset_bottom = -108
+	_touch_root.add_child(acts)
+
+	_make_touch_btn(acts, "FIRE", Vector2(170, 96), Vector2(94, 94), Color(0.88, 0.22, 0.16, 0.82), func(down: bool) -> void:
+		if down:
+			Input.action_press("fire")
+		else:
+			Input.action_release("fire")
+	)
+	_make_touch_btn(acts, "ADS", Vector2(86, 118), Vector2(74, 68), Color(0.92, 0.66, 0.18, 0.78), func(down: bool) -> void:
+		if down:
+			Input.action_press("aim")
+		else:
+			Input.action_release("aim")
+	)
+	_make_touch_btn(acts, "JUMP", Vector2(176, 18), Vector2(82, 64), Color(0.14, 0.22, 0.30, 0.78), func(down: bool) -> void:
+		if down:
+			Input.action_press("jump")
+		else:
+			Input.action_release("jump")
+	)
+	_make_touch_btn(acts, "RELOAD", Vector2(86, 40), Vector2(78, 58), Color(0.14, 0.22, 0.30, 0.78), func(down: bool) -> void:
+		if down:
+			Input.action_press("reload")
+		else:
+			Input.action_release("reload")
+	)
+	_make_touch_btn(acts, "CROUCH", Vector2(4, 126), Vector2(74, 56), Color(0.14, 0.22, 0.30, 0.78), func(down: bool) -> void:
+		if down and _player_ref and _player_ref.get("touch_crouch_toggle") != null:
+			_player_ref.set("touch_crouch_toggle", not bool(_player_ref.get("touch_crouch_toggle")))
+	)
+	_make_touch_btn(acts, "FRAG", Vector2(4, 56), Vector2(74, 56), Color(0.28, 0.42, 0.22, 0.8), func(down: bool) -> void:
+		if down:
+			Input.action_press("grenade")
+		else:
+			Input.action_release("grenade")
+	)
+	_make_touch_btn(acts, "CAM", Vector2(4, 0), Vector2(74, 46), Color(0.16, 0.26, 0.38, 0.82), func(down: bool) -> void:
+		if down and _player_ref and _player_ref.has_method("toggle_camera_mode"):
+			_player_ref.toggle_camera_mode()
+	)
+	_make_touch_btn(acts, "USE", Vector2(86, 0), Vector2(78, 34), Color(0.22, 0.65, 0.35, 0.82), func(down: bool) -> void:
+		if down:
+			Input.action_press("interact")
+		else:
+			Input.action_release("interact")
+	)
+
+
+func _set_touch_move_axis(x: float, y: float, is_y: bool) -> void:
+	if not _player_ref or _player_ref.get("touch_move_vec") == null:
+		return
+	var v: Vector2 = _player_ref.get("touch_move_vec")
+	if is_y:
+		v.y = y
+	else:
+		v.x = x
+	_player_ref.set("touch_move_vec", v)
+
+
+func _make_touch_btn(parent: Control, label: String, pos: Vector2, sz: Vector2, bg: Color, cb: Callable) -> Button:
+	var b := Button.new()
+	b.text = label
+	b.position = pos
+	b.size = sz
+	b.focus_mode = Control.FOCUS_NONE
+	var st := StyleBoxFlat.new()
+	st.bg_color = bg
+	st.border_color = Color(0.95, 0.76, 0.32, 0.85)
+	st.border_width_left = 2
+	st.border_width_top = 2
+	st.border_width_right = 2
+	st.border_width_bottom = 2
+	st.corner_radius_top_left = 8
+	st.corner_radius_top_right = 8
+	st.corner_radius_bottom_right = 8
+	st.corner_radius_bottom_left = 8
+	b.add_theme_stylebox_override("normal", st)
+	b.add_theme_stylebox_override("hover", st)
+	b.add_theme_stylebox_override("pressed", st)
+	b.button_down.connect(func() -> void: cb.call(true))
+	b.button_up.connect(func() -> void: cb.call(false))
+	parent.add_child(b)
+	return b
 
 
 func _process(delta: float) -> void:

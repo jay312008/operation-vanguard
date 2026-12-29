@@ -150,6 +150,49 @@ func _collect_meshes(n: Node, out: Array[MeshInstance3D]) -> void:
 		_collect_meshes(c, out)
 
 
+static func get_or_build_animation_library() -> AnimationLibrary:
+	if _cached_lib and not _cached_lib.get_animation_list().is_empty():
+		return _cached_lib
+	var lib := AnimationLibrary.new()
+	for clip_name in CLIP_PATHS:
+		var path: String = CLIP_PATHS[clip_name]
+		if not ResourceLoader.exists(path):
+			continue
+		var ps := load(path) as PackedScene
+		if not ps:
+			continue
+		var inst := ps.instantiate()
+		var ap := inst.get_node_or_null("AnimationPlayer") as AnimationPlayer
+		var anim: Animation = null
+		if ap and not ap.get_animation_list().is_empty():
+			var raw := ap.get_animation(ap.get_animation_list()[0])
+			if raw:
+				anim = raw.duplicate()
+		inst.free()
+		if not anim:
+			continue
+		if clip_name in ["idle", "run"]:
+			anim.loop_mode = Animation.LOOP_LINEAR
+		if clip_name == "run":
+			for ti in range(anim.get_track_count()):
+				if str(anim.track_get_path(ti)) != ROOT_MOTION_TRACK:
+					continue
+				var kc := anim.track_get_key_count(ti)
+				if kc >= 2:
+					var fv = anim.track_get_key_value(ti, 0)
+					if fv is Vector3:
+						for ki in range(kc):
+							var v = anim.track_get_key_value(ti, ki)
+							if v is Vector3:
+								v.x = fv.x
+								v.z = fv.z
+								anim.track_set_key_value(ti, ki, v)
+				break
+		lib.add_animation(clip_name, anim)
+	_cached_lib = lib
+	return _cached_lib
+
+
 func _setup_animations() -> void:
 	if not soldier_model:
 		return
@@ -157,66 +200,17 @@ func _setup_animations() -> void:
 	if not _anim_player:
 		push_warning("[EnemySoldier] Missing AnimationPlayer on SoldierModel")
 		return
-	if not _cached_lib:
-		var lib := AnimationLibrary.new()
-		for clip_name in CLIP_PATHS:
-			var path: String = CLIP_PATHS[clip_name]
-			if not ResourceLoader.exists(path):
-				continue
-			var anim := _extract_first_anim(path)
-			if not anim:
-				continue
-			if clip_name in ["idle", "run"]:
-				anim.loop_mode = Animation.LOOP_LINEAR
-			if clip_name == "run":
-				_strip_horizontal_root_motion(anim)
-			lib.add_animation(clip_name, anim)
-		_cached_lib = lib
-
-	if _cached_lib and not _cached_lib.get_animation_list().is_empty():
+	var lib := get_or_build_animation_library()
+	if lib and not lib.get_animation_list().is_empty():
 		if _anim_player.has_animation_library(ANIM_LIB):
 			_anim_player.remove_animation_library(ANIM_LIB)
-		_anim_player.add_animation_library(ANIM_LIB, _cached_lib)
+		_anim_player.add_animation_library(ANIM_LIB, lib)
 
 
 static func get_loaded_clip_names() -> PackedStringArray:
 	if _cached_lib:
 		return _cached_lib.get_animation_list()
 	return PackedStringArray()
-
-
-func _extract_first_anim(fbx_path: String) -> Animation:
-	var ps := load(fbx_path) as PackedScene
-	if not ps:
-		return null
-	var inst := ps.instantiate()
-	var ap := inst.get_node_or_null("AnimationPlayer") as AnimationPlayer
-	var result: Animation = null
-	if ap and not ap.get_animation_list().is_empty():
-		var anim := ap.get_animation(ap.get_animation_list()[0])
-		if anim:
-			result = anim.duplicate()
-	inst.free()
-	return result
-
-
-func _strip_horizontal_root_motion(anim: Animation) -> void:
-	for ti in range(anim.get_track_count()):
-		if str(anim.track_get_path(ti)) != ROOT_MOTION_TRACK:
-			continue
-		var kc := anim.track_get_key_count(ti)
-		if kc < 2:
-			return
-		var first_val = anim.track_get_key_value(ti, 0)
-		if not (first_val is Vector3):
-			return
-		for ki in range(kc):
-			var v = anim.track_get_key_value(ti, ki)
-			if v is Vector3:
-				v.x = first_val.x
-				v.z = first_val.z
-				anim.track_set_key_value(ti, ki, v)
-		return
 
 
 func is_alive() -> bool:
@@ -279,11 +273,16 @@ func _physics_process(delta: float) -> void:
 		_time_since_seen = 0.0
 	elif _detected_player:
 		_time_since_seen += delta
-		if _time_since_seen > 8.0:
+		if _time_since_seen > 12.0:
 			_detected_player = false
 
 	if not _detected_player:
-		_do_patrol(delta)
+		# Active patrol / combat advance even before direct LOS if player is in sector
+		if dist < 24.0:
+			_detected_player = true
+			_last_known_pos = _player.global_position
+		else:
+			_do_patrol(delta)
 	elif not can_see:
 		_move_toward(_last_known_pos, move_speed, delta)
 		_play_anim("run")
@@ -292,27 +291,28 @@ func _physics_process(delta: float) -> void:
 		_move_toward(_player.global_position, move_speed, delta)
 		_play_anim("run")
 		_state = State.ENGAGE
-	elif dist > preferred_range + 2.5 and archetype == Archetype.RUSHER:
-		_move_toward(_player.global_position, move_speed, delta)
+	elif dist > preferred_range + 2.0:
+		# Actively close distance while firing bursts
+		_move_toward(_player.global_position, move_speed * 0.92, delta)
 		_play_anim("run")
 		if _attack_timer <= 0.0:
 			_start_burst()
 	else:
-		_face_point(_player.global_position, delta, 8.0)
+		_face_point(_player.global_position, delta, 9.0)
 		if _attack_timer <= 0.0:
 			_start_burst()
 		else:
 			if _strafe_timer <= 0.0:
 				_strafe_dir = -1 if randf() < 0.5 else 1
-				_strafe_timer = randf_range(1.1, 2.0)
+				_strafe_timer = randf_range(0.9, 1.7)
 			var to_p := (_player.global_position - global_position)
 			to_p.y = 0.0
 			if to_p.length_squared() > 0.01:
 				to_p = to_p.normalized()
 				var side := Vector3(-to_p.z, 0.0, to_p.x) * float(_strafe_dir)
-				velocity.x = side.x * (move_speed * 0.55)
-				velocity.z = side.z * (move_speed * 0.55)
-			_play_anim("run" if velocity.length() > 1.0 else "idle")
+				velocity.x = side.x * (move_speed * 0.65)
+				velocity.z = side.z * (move_speed * 0.65)
+			_play_anim("run")
 			_state = State.STRAFE
 
 	move_and_slide()
@@ -329,11 +329,6 @@ func _ensure_player() -> void:
 func _can_see_player(dist: float) -> bool:
 	if not _player or dist > sight_range:
 		return false
-	if not _detected_player:
-		var fwd := -global_transform.basis.z
-		var to_p := (_player.global_position - global_position).normalized()
-		if fwd.dot(to_p) < -0.15 and dist > 7.5:
-			return false
 	var space := get_world_3d().direct_space_state
 	var from := global_position + Vector3.UP * 1.45
 	var to := _player.global_position + Vector3.UP * 1.2
@@ -349,40 +344,56 @@ func _can_see_player(dist: float) -> bool:
 func _propagate_squad_alert(pos: Vector3) -> void:
 	for other in get_tree().get_nodes_in_group("enemies"):
 		if other != self and is_instance_valid(other) and other is Node3D and other.has_method("alert_at"):
-			if (other as Node3D).global_position.distance_to(global_position) <= 18.0:
+			if (other as Node3D).global_position.distance_to(global_position) <= 24.0:
 				other.alert_at(pos)
 
 
 func _do_patrol(delta: float) -> void:
 	if patrol_points.is_empty():
-		velocity.x = 0.0
-		velocity.z = 0.0
-		_play_anim("idle")
-		return
+		# Auto-generate short tactical guard patrol around spawn point so soldiers never look frozen
+		patrol_points = [
+			global_position + Vector3(3.5, 0.0, 2.0),
+			global_position + Vector3(-3.5, 0.0, -2.0),
+		]
 	var pt := patrol_points[_patrol_idx]
-	if Vector2(pt.x - global_position.x, pt.z - global_position.z).length() < 1.2:
+	if Vector2(pt.x - global_position.x, pt.z - global_position.z).length() < 1.3:
 		_patrol_idx = (_patrol_idx + 1) % patrol_points.size()
 	_move_toward(patrol_points[_patrol_idx], move_speed * 0.55, delta)
 	_play_anim("run")
 
 
 func _move_toward(target: Vector3, speed: float, delta: float) -> void:
-	var dir := Vector3.ZERO
-	if nav_agent and nav_agent.is_target_reachable():
+	var dir := target - global_position
+	if nav_agent:
 		nav_agent.target_position = target
-		var next := nav_agent.get_next_path_position()
-		dir = next - global_position
-	else:
-		dir = target - global_position
+		if not nav_agent.is_navigation_finished():
+			var next := nav_agent.get_next_path_position()
+			var nav_dir := next - global_position
+			nav_dir.y = 0.0
+			if nav_dir.length_squared() > 0.09:
+				dir = nav_dir
 	dir.y = 0.0
 	if dir.length_squared() < 0.04:
 		velocity.x = 0.0
 		velocity.z = 0.0
 		return
 	dir = dir.normalized()
+
+	# Whisker-ray obstacle avoidance so soldiers steer cleanly around cover/walls
+	var space := get_world_3d().direct_space_state
+	var origin := global_position + Vector3.UP * 0.9
+	var q_fwd := PhysicsRayQueryParameters3D.create(origin, origin + dir * 1.6, CollisionLayers.WORLD)
+	q_fwd.exclude = [get_rid()]
+	if not space.intersect_ray(q_fwd).is_empty():
+		var left_dir := dir.rotated(Vector3.UP, deg_to_rad(52.0))
+		var right_dir := dir.rotated(Vector3.UP, deg_to_rad(-52.0))
+		var q_l := PhysicsRayQueryParameters3D.create(origin, origin + left_dir * 2.0, CollisionLayers.WORLD)
+		q_l.exclude = [get_rid()]
+		dir = left_dir if space.intersect_ray(q_l).is_empty() else right_dir
+
 	velocity.x = dir.x * speed
 	velocity.z = dir.z * speed
-	_face_point(global_position + dir * 2.0, delta, 7.0)
+	_face_point(global_position + dir * 2.0, delta, 8.0)
 
 
 func _face_point(target: Vector3, delta: float, turn_speed: float) -> void:

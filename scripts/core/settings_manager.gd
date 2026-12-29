@@ -13,6 +13,8 @@ var master_volume: float = 0.85
 var sfx_volume: float = 0.90
 var ui_volume: float = 0.80
 var difficulty: int = 1  # 0 = Recruit, 1 = Regular, 2 = Veteran
+var third_person_default: bool = true
+var touch_controls_mode: int = 0  # 0 = Auto, 1 = Always On, 2 = Off
 
 
 func _ready() -> void:

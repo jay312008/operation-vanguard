@@ -1,25 +1,29 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/main_menu.gd" id="1_mm"]
+[ext_resource type="Texture2D" path="res://assets/ui/menu_bg.png" id="2_bg"]
+[ext_resource type="Texture2D" path="res://assets/ui/logo_icon.png" id="3_logo"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel"]
-bg_color = Color(0.08, 0.1, 0.13, 0.94)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.88, 0.66, 0.22, 0.85)
+bg_color = Color(0.06, 0.08, 0.11, 0.96)
+border_width_left = 3
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.94, 0.7, 0.22, 0.92)
 corner_radius_top_left = 4
 corner_radius_top_right = 4
 corner_radius_bottom_right = 4
 corner_radius_bottom_left = 4
-content_margin_left = 20.0
+content_margin_left = 22.0
 content_margin_top = 18.0
-content_margin_right = 20.0
+content_margin_right = 22.0
 content_margin_bottom = 18.0
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_accent_btn"]
-bg_color = Color(0.82, 0.56, 0.14, 1)
+bg_color = Color(0.92, 0.66, 0.18, 1)
+border_width_left = 4
+border_color = Color(1, 0.9, 0.58, 1)
 corner_radius_top_left = 3
 corner_radius_top_right = 3
 corner_radius_bottom_right = 3
@@ -28,6 +32,51 @@ content_margin_left = 18.0
 content_margin_top = 10.0
 content_margin_right = 18.0
 content_margin_bottom = 10.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_accent_hover"]
+bg_color = Color(1, 0.78, 0.28, 1)
+border_width_left = 4
+border_color = Color(1, 0.96, 0.78, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+content_margin_left = 18.0
+content_margin_top = 10.0
+content_margin_right = 18.0
+content_margin_bottom = 10.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_tac_btn"]
+bg_color = Color(0.1, 0.13, 0.18, 0.9)
+border_width_left = 3
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.45, 0.56, 0.68, 0.85)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+content_margin_left = 16.0
+content_margin_top = 8.0
+content_margin_right = 16.0
+content_margin_bottom = 8.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_tac_hover"]
+bg_color = Color(0.16, 0.22, 0.3, 0.95)
+border_width_left = 4
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.95, 0.72, 0.24, 0.95)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+content_margin_left = 16.0
+content_margin_top = 8.0
+content_margin_right = 16.0
+content_margin_bottom = 8.0
 
 [node name="MainMenu" type="Control"]
 layout_mode = 3
@@ -38,14 +87,16 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_mm")
 
-[node name="Background" type="ColorRect" parent="."]
+[node name="Background" type="TextureRect" parent="."]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.06, 0.075, 0.1, 1)
+texture = ExtResource("2_bg")
+expand_mode = 1
+stretch_mode = 6
 
 [node name="TopAccent" type="ColorRect" parent="."]
 layout_mode = 1
@@ -53,7 +104,7 @@ anchors_preset = 10
 anchor_right = 1.0
 offset_bottom = 4.0
 grow_horizontal = 2
-color = Color(0.92, 0.66, 0.2, 0.95)
+color = Color(0.95, 0.7, 0.22, 0.98)
 
 [node name="Margin" type="MarginContainer" parent="."]
 layout_mode = 1
@@ -62,51 +113,73 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/margin_left = 48
-theme_override_constants/margin_top = 36
-theme_override_constants/margin_right = 48
-theme_override_constants/margin_bottom = 36
+theme_override_constants/margin_left = 44
+theme_override_constants/margin_top = 32
+theme_override_constants/margin_right = 44
+theme_override_constants/margin_bottom = 32
 
 [node name="Layout" type="HBoxContainer" parent="Margin"]
 layout_mode = 2
-theme_override_constants/separation = 40
+theme_override_constants/separation = 36
 
 [node name="LeftCol" type="VBoxContainer" parent="Margin/Layout"]
 custom_minimum_size = Vector2(360, 0)
 layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="BrandRow" type="HBoxContainer" parent="Margin/Layout/LeftCol"]
+layout_mode = 2
 theme_override_constants/separation = 14
 
-[node name="Eyebrow" type="Label" parent="Margin/Layout/LeftCol"]
+[node name="Emblem" type="TextureRect" parent="Margin/Layout/LeftCol/BrandRow"]
+custom_minimum_size = Vector2(78, 78)
 layout_mode = 2
-theme_override_colors/font_color = Color(0.92, 0.68, 0.24, 1)
-theme_override_font_size = 13
-text = "TASK FORCE // TACTICAL FPS CAMPAIGN"
+texture = ExtResource("3_logo")
+expand_mode = 1
+stretch_mode = 5
 
-[node name="Title" type="Label" parent="Margin/Layout/LeftCol"]
+[node name="TitleBox" type="VBoxContainer" parent="Margin/Layout/LeftCol/BrandRow"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.96, 0.97, 0.98, 1)
-theme_override_font_size = 46
+size_flags_horizontal = 3
+
+[node name="Eyebrow" type="Label" parent="Margin/Layout/LeftCol/BrandRow/TitleBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.72, 0.24, 1)
+theme_override_font_size = 11
+text = "TASK FORCE // TACTICAL FPS"
+
+[node name="Title" type="Label" parent="Margin/Layout/LeftCol/BrandRow/TitleBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.97, 0.98, 1, 1)
+theme_override_font_size = 30
 text = "OPERATION
 VANGUARD"
 
 [node name="Subtitle" type="Label" parent="Margin/Layout/LeftCol"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.68, 0.74, 0.8, 1)
-theme_override_font_size = 14
-text = "3 Operations • Rigged Mixamo Squad AI • M4A1 / M9 / M870"
-
-[node name="Spacer1" type="Control" parent="Margin/Layout/LeftCol"]
-custom_minimum_size = Vector2(0, 12)
-layout_mode = 2
+theme_override_colors/font_color = Color(0.76, 0.82, 0.88, 0.95)
+theme_override_font_size = 12
+text = "3rd/1st Person [F] • Enterable Buildings • Co-op Multiplayer"
 
 [node name="PlayButton" type="Button" parent="Margin/Layout/LeftCol"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 50)
+custom_minimum_size = Vector2(0, 52)
 layout_mode = 2
-theme_override_colors/font_color = Color(0.06, 0.07, 0.09, 1)
+theme_override_colors/font_color = Color(0.05, 0.06, 0.08, 1)
 theme_override_font_size = 18
 theme_override_styles/normal = SubResource("StyleBoxFlat_accent_btn")
-text = "START CAMPAIGN"
+theme_override_styles/hover = SubResource("StyleBoxFlat_accent_hover")
+text = "▶  START CAMPAIGN"
+
+[node name="MultiplayerButton" type="Button" parent="Margin/Layout/LeftCol"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.36, 0.96, 0.62, 1)
+theme_override_font_size = 15
+theme_override_styles/normal = SubResource("StyleBoxFlat_tac_btn")
+theme_override_styles/hover = SubResource("StyleBoxFlat_tac_hover")
+text = "⚡  MULTIPLAYER CO-OP (ONLINE)"
 
 [node name="DiffRow" type="HBoxContainer" parent="Margin/Layout/LeftCol"]
 layout_mode = 2
@@ -114,7 +187,7 @@ theme_override_constants/separation = 10
 
 [node name="DiffLabel" type="Label" parent="Margin/Layout/LeftCol/DiffRow"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.8, 0.84, 0.88, 1)
+theme_override_colors/font_color = Color(0.86, 0.9, 0.94, 1)
 text = "DIFFICULTY"
 
 [node name="DifficultyOption" type="OptionButton" parent="Margin/Layout/LeftCol/DiffRow"]
@@ -126,28 +199,34 @@ size_flags_horizontal = 3
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
-text = "SETTINGS"
+theme_override_styles/normal = SubResource("StyleBoxFlat_tac_btn")
+theme_override_styles/hover = SubResource("StyleBoxFlat_tac_hover")
+text = "⚙  SETTINGS & TOUCH CONTROLS"
 
 [node name="ControlsButton" type="Button" parent="Margin/Layout/LeftCol"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
-text = "CONTROLS"
+theme_override_styles/normal = SubResource("StyleBoxFlat_tac_btn")
+theme_override_styles/hover = SubResource("StyleBoxFlat_tac_hover")
+text = "⌨  CONTROLS GUIDE"
 
 [node name="QuitButton" type="Button" parent="Margin/Layout/LeftCol"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
-text = "QUIT TO DESKTOP"
+theme_override_styles/normal = SubResource("StyleBoxFlat_tac_btn")
+theme_override_styles/hover = SubResource("StyleBoxFlat_tac_hover")
+text = "QUIT"
 
 [node name="RightCol" type="VBoxContainer" parent="Margin/Layout"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 14
+theme_override_constants/separation = 12
 
 [node name="OpsHeading" type="Label" parent="Margin/Layout/RightCol"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.92, 0.68, 0.24, 1)
+theme_override_colors/font_color = Color(0.96, 0.74, 0.24, 1)
 theme_override_font_size = 16
 text = "SELECT OPERATION"
 
@@ -156,6 +235,99 @@ unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 3
 theme_override_constants/separation = 12
+
+[node name="MultiplayerPanel" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -250.0
+offset_top = -205.0
+offset_right = 250.0
+offset_bottom = 205.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+
+[node name="VBox" type="VBoxContainer" parent="MultiplayerPanel"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Heading" type="Label" parent="MultiplayerPanel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.36, 0.96, 0.62, 1)
+theme_override_font_size = 20
+text = "INTERNET CO-OP MULTIPLAYER"
+
+[node name="Info" type="Label" parent="MultiplayerPanel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.84, 0.88, 0.92, 1)
+theme_override_font_size = 13
+text = "Play online with friends anywhere! Host a room to get a Room Code, send it to your friend, and have them click Join Room."
+autowrap_mode = 2
+
+[node name="MpStatusLabel" type="Label" parent="MultiplayerPanel/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.98, 0.78, 0.26, 1)
+theme_override_font_size = 14
+text = "STATUS: OFFLINE"
+
+[node name="MpCodeDisplay" type="Label" parent="MultiplayerPanel/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.45, 0.95, 1, 1)
+theme_override_font_size = 16
+text = "ROOM CODE: —"
+
+[node name="HostRoomBtn" type="Button" parent="MultiplayerPanel/VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.05, 0.06, 0.08, 1)
+theme_override_styles/normal = SubResource("StyleBoxFlat_accent_btn")
+theme_override_styles/hover = SubResource("StyleBoxFlat_accent_hover")
+text = "HOST CO-OP ROOM (GENERATE CODE)"
+
+[node name="JoinRow" type="HBoxContainer" parent="MultiplayerPanel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="MpRoomInput" type="LineEdit" parent="MultiplayerPanel/VBox/JoinRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "Enter Room Code (e.g. VANGUARD-4829)"
+
+[node name="JoinRoomBtn" type="Button" parent="MultiplayerPanel/VBox/JoinRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(110, 38)
+layout_mode = 2
+text = "JOIN ROOM"
+
+[node name="ActionRow" type="HBoxContainer" parent="MultiplayerPanel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="DeployCoopBtn" type="Button" parent="MultiplayerPanel/VBox/ActionRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "DEPLOY SQUAD"
+
+[node name="DisconnectMpBtn" type="Button" parent="MultiplayerPanel/VBox/ActionRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "DISCONNECT"
+
+[node name="CloseMpBtn" type="Button" parent="MultiplayerPanel/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "CLOSE"
 
 [node name="SettingsPanel" type="PanelContainer" parent="."]
 unique_name_in_owner = true
@@ -166,17 +338,17 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -220.0
-offset_top = -180.0
-offset_right = 220.0
-offset_bottom = 180.0
+offset_left = -230.0
+offset_top = -225.0
+offset_right = 230.0
+offset_bottom = 225.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
 
 [node name="VBox" type="VBoxContainer" parent="SettingsPanel"]
 layout_mode = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 8
 
 [node name="Heading" type="Label" parent="SettingsPanel/VBox"]
 layout_mode = 2
@@ -253,6 +425,24 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "Invert Y-Axis"
 
+[node name="ThirdPersonCheck" type="CheckButton" parent="SettingsPanel/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+button_pressed = true
+text = "Start in 3rd-Person Character View [F]"
+
+[node name="TouchRow" type="HBoxContainer" parent="SettingsPanel/VBox"]
+layout_mode = 2
+
+[node name="L" type="Label" parent="SettingsPanel/VBox/TouchRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "On-Screen Buttons"
+
+[node name="TouchOption" type="OptionButton" parent="SettingsPanel/VBox/TouchRow"]
+unique_name_in_owner = true
+layout_mode = 2
+
 [node name="CloseSettingsBtn" type="Button" parent="SettingsPanel/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -267,10 +457,10 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -220.0
-offset_top = -180.0
-offset_right = 220.0
-offset_bottom = 180.0
+offset_left = -240.0
+offset_top = -195.0
+offset_right = 240.0
+offset_bottom = 195.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
@@ -289,14 +479,14 @@ text = "CONTROLS"
 layout_mode = 2
 size_flags_vertical = 3
 theme_override_font_size = 14
-text = "WASD — Move        SPACE — Jump
+text = "WASD — Move        SPACE — Jump / Vault & Climb Cover
 SHIFT — Sprint     C / CTRL — Crouch & Slide
 LMB — Fire         RMB — Aim Down Sights (ADS)
 R — Reload         1 / 2 / 3 / Wheel — Switch Weapon
+F — Toggle 3rd-Person Soldier / 1st-Person View
 G — Frag Grenade   V — Tactical Melee
 E — Interact / Hold to Plant C4 or Hack Intel
-N — Night Vision Goggles (NVG)
-ESC — Pause Menu"
+N — Night Vision Goggles (NVG)    ESC — Pause"
 
 [node name="CloseControlsBtn" type="Button" parent="ControlsPanel/VBox"]
 unique_name_in_owner = true
