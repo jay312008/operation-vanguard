@@ -1,6 +1,7 @@
 extends Control
-## Studio Tactical Main Menu with key art, mission preview thumbnails, Internet Co-op Lobby,
-## styled military buttons with audio feedback, settings, and controls.
+## AAA Call of Duty–style Main Menu matching the user's reference layout:
+## Left glass-slate button stack (01 CAMPAIGN, 02 MULTIPLAYER, 03 LOADOUT, 04 SETTINGS, 05 EXIT)
+## leaving the tactical operator key art unobstructed on the right, with slide-out panels.
 
 const THUMBS := {
 	"m01_daybreak": "res://assets/ui/thumb_daybreak.png",
@@ -8,13 +9,12 @@ const THUMBS := {
 	"m03_blackout": "res://assets/ui/thumb_blackout.png",
 }
 
+@onready var campaign_panel: PanelContainer = %CampaignPanel
 @onready var mission_cards_box: VBoxContainer = %MissionCards
-@onready var play_btn: Button = %PlayButton
-@onready var mp_btn: Button = %MultiplayerButton
 @onready var difficulty_btn: OptionButton = %DifficultyOption
-@onready var settings_panel: PanelContainer = %SettingsPanel
-@onready var controls_panel: PanelContainer = %ControlsPanel
 @onready var mp_panel: PanelContainer = %MultiplayerPanel
+@onready var loadout_panel: PanelContainer = %LoadoutPanel
+@onready var settings_panel: PanelContainer = %SettingsPanel
 
 @onready var sens_slider: HSlider = %SensSlider
 @onready var sens_val: Label = %SensValue
@@ -34,48 +34,45 @@ const THUMBS := {
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	get_tree().paused = false
-	settings_panel.visible = false
-	controls_panel.visible = false
-	mp_panel.visible = false
+	_close_all_panels()
 	_populate_difficulty()
 	_populate_touch_modes()
 	_populate_mission_cards()
 	_sync_settings_ui()
 	_bind_hover_sfx(self)
 
-	play_btn.pressed.connect(func() -> void:
+	%CampaignBtn.pressed.connect(func() -> void:
 		AudioManager.play_ui("ui_click")
-		GameManager.start_mission(0)
+		_toggle_panel(campaign_panel)
 	)
-	mp_btn.pressed.connect(func() -> void:
+	%MultiplayerBtn.pressed.connect(func() -> void:
 		AudioManager.play_ui("ui_click")
-		settings_panel.visible = false
-		controls_panel.visible = false
-		mp_panel.visible = not mp_panel.visible
+		_toggle_panel(mp_panel)
 	)
-	%SettingsButton.pressed.connect(func() -> void:
+	%LoadoutBtn.pressed.connect(func() -> void:
 		AudioManager.play_ui("ui_click")
-		controls_panel.visible = false
-		mp_panel.visible = false
-		settings_panel.visible = not settings_panel.visible
+		_toggle_panel(loadout_panel)
 	)
-	%ControlsButton.pressed.connect(func() -> void:
+	%SettingsBtn.pressed.connect(func() -> void:
 		AudioManager.play_ui("ui_click")
-		settings_panel.visible = false
-		mp_panel.visible = false
-		controls_panel.visible = not controls_panel.visible
+		_toggle_panel(settings_panel)
 	)
-	%QuitButton.pressed.connect(func() -> void:
+	%ExitBtn.pressed.connect(func() -> void:
 		AudioManager.play_ui("ui_click")
 		get_tree().quit()
+	)
+
+	%CloseCampaignBtn.pressed.connect(func() -> void:
+		AudioManager.play_ui("ui_click")
+		campaign_panel.visible = false
+	)
+	%CloseLoadoutBtn.pressed.connect(func() -> void:
+		AudioManager.play_ui("ui_click")
+		loadout_panel.visible = false
 	)
 	%CloseSettingsBtn.pressed.connect(func() -> void:
 		SettingsManager.save_settings()
 		settings_panel.visible = false
-		AudioManager.play_ui("ui_click")
-	)
-	%CloseControlsBtn.pressed.connect(func() -> void:
-		controls_panel.visible = false
 		AudioManager.play_ui("ui_click")
 	)
 	%CloseMpBtn.pressed.connect(func() -> void:
@@ -83,11 +80,11 @@ func _ready() -> void:
 		AudioManager.play_ui("ui_click")
 	)
 
-	# Multiplayer lobby actions
+	# Multiplayer Co-op actions
 	%HostRoomBtn.pressed.connect(func() -> void:
 		AudioManager.play_ui("ui_click")
 		var code := MultiplayerManager.host_room()
-		mp_code_display.text = "ROOM CODE: %s  (Share with friend!)" % code
+		mp_code_display.text = "ROOM CODE: %s  (Copied!)" % code
 		DisplayServer.clipboard_set(code)
 	)
 	%JoinRoomBtn.pressed.connect(func() -> void:
@@ -145,6 +142,24 @@ func _ready() -> void:
 	)
 
 
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("pause"):
+		_close_all_panels()
+
+
+func _close_all_panels() -> void:
+	campaign_panel.visible = false
+	mp_panel.visible = false
+	loadout_panel.visible = false
+	settings_panel.visible = false
+
+
+func _toggle_panel(target: PanelContainer) -> void:
+	var will_show := not target.visible
+	_close_all_panels()
+	target.visible = will_show
+
+
 func _bind_hover_sfx(n: Node) -> void:
 	if n is Button:
 		(n as Button).mouse_entered.connect(func() -> void:
@@ -178,10 +193,10 @@ func _make_btn_style(bg: Color, border: Color) -> StyleBoxFlat:
 	s.border_width_top = 1
 	s.border_width_right = 1
 	s.border_width_bottom = 1
-	s.corner_radius_top_left = 3
-	s.corner_radius_top_right = 3
-	s.corner_radius_bottom_right = 3
-	s.corner_radius_bottom_left = 3
+	s.corner_radius_top_left = 2
+	s.corner_radius_top_right = 2
+	s.corner_radius_bottom_right = 2
+	s.corner_radius_bottom_left = 2
 	s.content_margin_left = 14
 	s.content_margin_right = 14
 	s.content_margin_top = 8
@@ -197,31 +212,28 @@ func _populate_mission_cards() -> void:
 		var m := GameManager.missions[i]
 		var card := PanelContainer.new()
 		var style := StyleBoxFlat.new()
-		style.bg_color = Color(0.07, 0.09, 0.12, 0.88)
-		style.border_color = Color(0.94, 0.70, 0.22, 0.9)
+		style.bg_color = Color(0.06, 0.08, 0.11, 0.90)
+		style.border_color = Color(0.95, 0.72, 0.24, 0.88)
 		style.border_width_left = 4
 		style.border_width_top = 1
 		style.border_width_right = 1
 		style.border_width_bottom = 1
-		style.content_margin_left = 12
-		style.content_margin_right = 14
+		style.content_margin_left = 10
+		style.content_margin_right = 12
 		style.content_margin_top = 10
 		style.content_margin_bottom = 10
-		style.corner_radius_top_right = 4
-		style.corner_radius_bottom_right = 4
 		card.add_theme_stylebox_override("panel", style)
 
 		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 14)
+		row.add_theme_constant_override("separation", 12)
 		card.add_child(row)
 
-		# Mission preview thumbnail
 		var mid := str(m.get("mission_id"))
 		var tp: String = THUMBS.get(mid, "")
 		if not tp.is_empty() and ResourceLoader.exists(tp):
 			var thumb := TextureRect.new()
 			thumb.texture = load(tp) as Texture2D
-			thumb.custom_minimum_size = Vector2(168, 94)
+			thumb.custom_minimum_size = Vector2(180, 102)
 			thumb.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			thumb.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 			row.add_child(thumb)
@@ -232,8 +244,8 @@ func _populate_mission_cards() -> void:
 
 		var header := Label.new()
 		header.text = "0%d  //  %s  [%s]" % [i + 1, str(m.get("codename")), str(m.get("time_of_day"))]
-		header.add_theme_color_override("font_color", Color(0.98, 0.76, 0.28))
-		header.add_theme_font_size_override("font_size", 17)
+		header.add_theme_color_override("font_color", Color(0.98, 0.78, 0.28))
+		header.add_theme_font_size_override("font_size", 16)
 		info.add_child(header)
 
 		var loc := Label.new()
@@ -245,12 +257,12 @@ func _populate_mission_cards() -> void:
 
 		var btn := Button.new()
 		btn.text = "DEPLOY ▶"
-		btn.custom_minimum_size = Vector2(108, 48)
+		btn.custom_minimum_size = Vector2(104, 46)
 		btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		btn.add_theme_color_override("font_color", Color(0.06, 0.07, 0.09))
-		btn.add_theme_stylebox_override("normal", _make_btn_style(Color(0.92, 0.66, 0.18), Color(1.0, 0.85, 0.42)))
-		btn.add_theme_stylebox_override("hover", _make_btn_style(Color(1.0, 0.78, 0.28), Color(1.0, 0.94, 0.65)))
-		btn.add_theme_stylebox_override("pressed", _make_btn_style(Color(0.76, 0.50, 0.12), Color(0.95, 0.75, 0.3)))
+		btn.add_theme_color_override("font_color", Color(0.05, 0.06, 0.08))
+		btn.add_theme_stylebox_override("normal", _make_btn_style(Color(0.94, 0.68, 0.18), Color(1.0, 0.86, 0.45)))
+		btn.add_theme_stylebox_override("hover", _make_btn_style(Color(1.0, 0.80, 0.30), Color(1.0, 0.95, 0.70)))
+		btn.add_theme_stylebox_override("pressed", _make_btn_style(Color(0.78, 0.52, 0.12), Color(0.95, 0.75, 0.3)))
 		var idx := i
 		btn.mouse_entered.connect(func() -> void: AudioManager.play_ui("ui_hover", -8.0, 0.04))
 		btn.pressed.connect(func() -> void:
