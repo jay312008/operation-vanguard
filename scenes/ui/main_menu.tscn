@@ -515,7 +515,6 @@ text = "Invert Y-Axis"
 [node name="ThirdPersonCheck" type="CheckButton" parent="SettingsPanel/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
-button_pressed = true
 text = "Start in 3rd-Person Character View [F]"
 
 [node name="TouchRow" type="HBoxContainer" parent="SettingsPanel/VBox"]

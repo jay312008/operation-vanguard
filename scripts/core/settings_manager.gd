@@ -13,7 +13,7 @@ var master_volume: float = 0.85
 var sfx_volume: float = 0.90
 var ui_volume: float = 0.80
 var difficulty: int = 1  # 0 = Recruit, 1 = Regular, 2 = Veteran
-var third_person_default: bool = true
+var third_person_default: bool = false
 var touch_controls_mode: int = 0  # 0 = Auto, 1 = Always On, 2 = Off
 
 
@@ -48,6 +48,8 @@ func save_settings() -> void:
 	cfg.set_value("audio", "sfx_volume", sfx_volume)
 	cfg.set_value("audio", "ui_volume", ui_volume)
 	cfg.set_value("gameplay", "difficulty", difficulty)
+	cfg.set_value("gameplay", "third_person_default", third_person_default)
+	cfg.set_value("gameplay", "touch_controls_mode", touch_controls_mode)
 	cfg.save(CONFIG_PATH)
 	apply_audio_settings()
 	settings_changed.emit()
@@ -65,6 +67,8 @@ func load_settings() -> void:
 	sfx_volume = clampf(float(cfg.get_value("audio", "sfx_volume", sfx_volume)), 0.0, 1.0)
 	ui_volume = clampf(float(cfg.get_value("audio", "ui_volume", ui_volume)), 0.0, 1.0)
 	difficulty = clampi(int(cfg.get_value("gameplay", "difficulty", difficulty)), 0, 2)
+	third_person_default = bool(cfg.get_value("gameplay", "third_person_default", false))
+	touch_controls_mode = clampi(int(cfg.get_value("gameplay", "touch_controls_mode", 0)), 0, 2)
 
 
 func get_difficulty_label() -> String:

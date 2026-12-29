@@ -395,9 +395,11 @@ func _update_third_person_visuals(delta: float) -> void:
 		_body_fire_timer -= delta
 	elif _body_ap:
 		var flat_spd := Vector2(velocity.x, velocity.z).length()
-		var clip := "soldier_clips/run" if flat_spd > 0.8 else "soldier_clips/idle"
-		if _body_ap.has_animation(clip) and _body_ap.current_animation != clip:
-			_body_ap.play(clip, 0.14)
+		var clip := "soldier_clips/run" if flat_spd > 0.15 else "soldier_clips/idle"
+		if _body_ap.has_animation(clip):
+			if not _body_ap.is_playing() or _body_ap.current_animation != clip:
+				_body_ap.play(clip, 0.12)
+			_body_ap.speed_scale = clampf(flat_spd / 4.0, 0.72, 1.55) if flat_spd > 0.15 else 1.0
 
 
 func _can_stand() -> bool:

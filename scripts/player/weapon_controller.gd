@@ -39,6 +39,8 @@ var _equip_dip: float = 0.0
 
 var _active_model: Node3D = null
 var _active_ap: AnimationPlayer = null
+var _fp_arms: Node3D = null
+var _fp_arms_ap: AnimationPlayer = null
 var _weapon_models: Dictionary = {}
 var _weapon_aps: Dictionary = {}
 var _player_ref: CharacterBody3D = null
@@ -60,6 +62,8 @@ func _ready() -> void:
 		if ResourceLoader.exists("res://assets/vfx/muzzle_flash.png"):
 			muzzle_sprite.texture = load("res://assets/vfx/muzzle_flash.png") as Texture2D
 
+	_setup_fp_arms()
+
 	for path in weapon_paths:
 		if ResourceLoader.exists(path):
 			var wd := load(path) as WeaponData
@@ -76,7 +80,90 @@ func _ready() -> void:
 	EventBus.grenade_count_changed.emit(grenade_count)
 
 
+func _setup_fp_arms() -> void:
+	const ARMS_PATH := "res://assets/weapons/arms/FP_Arms.fbx"
+	if not ResourceLoader.exists(ARMS_PATH):
+		return
+	var ps := load(ARMS_PATH) as PackedScene
+	if not ps:
+		return
+	_fp_arms = ps.instantiate() as Node3D
+	if not _fp_arms:
+		return
+	# Position gloved tactical arms cleanly around the weapon grip in 1st-person
+	_fp_arms.position = Vector3(-0.08, -0.06, 0.24)
+	_fp_arms.rotation_degrees = Vector3(0.0, 90.0, 0.0)
+	_fp_arms.scale = Vector3.ONE * 0.92
+	_ensure_albedo(_fp_arms, "res://assets/weapons/arms/FPS_Arms_Albedo.png")
+	model_pivot.add_child(_fp_arms)
+	_fp_arms_ap = _find_anim_player(_fp_arms)
+	if not _fp_arms_ap:
+		_fp_arms_ap = AnimationPlayer.new()
+		_fp_arms_ap.name = "ArmsAnimPlayer"
+		_fp_arms.add_child(_fp_arms_ap)
+	var lib := AnimationLibrary.new()
+	var clips := {
+		"rifle_base": "res://assets/weapons/arms/animations/rifle_01/FP_Arms_Rifle_01_BasePose.fbx",
+		"rifle_fire": "res://assets/weapons/arms/animations/rifle_01/FP_Arms_Rifle_01_Fire.fbx",
+		"rifle_reload": "res://assets/weapons/arms/animations/rifle_01/FP_Arms_Rifle_01_Reload.fbx",
+		"rifle_draw": "res://assets/weapons/arms/animations/rifle_01/FP_Arms_Rifle_01_Draw.fbx",
+		"pistol_base": "res://assets/weapons/arms/animations/pistol_01/FP_Arms_Pistol_01_BasePose.fbx",
+		"pistol_fire": "res://assets/weapons/arms/animations/pistol_01/FP_Arms_Pistol_01_Fire.fbx",
+		"pistol_reload": "res://assets/weapons/arms/animations/pistol_01/FP_Arms_Pistol_01_Reload.fbx",
+		"pistol_draw": "res://assets/weapons/arms/animations/pistol_01/FP_Arms_Pistol_01_Draw.fbx",
+	}
+	for key in clips:
+		if ResourceLoader.exists(clips[key]):
+			var anim := _extract_first_anim(clips[key])
+			if anim:
+				lib.add_animation(key, anim)
+	if not lib.get_animation_list().is_empty():
+		_fp_arms_ap.add_animation_library("arms", lib)
+
+
+func _build_knife_viewmodel() -> Node3D:
+	var root := Node3D.new()
+	root.name = "CombatKnifeVisual"
+	var handle := MeshInstance3D.new()
+	var hm := BoxMesh.new()
+	hm.size = Vector3(0.032, 0.036, 0.14)
+	handle.mesh = hm
+	var hmat := StandardMaterial3D.new()
+	hmat.albedo_color = Color(0.14, 0.15, 0.16)
+	hmat.roughness = 0.85
+	handle.material_override = hmat
+	root.add_child(handle)
+
+	var guard := MeshInstance3D.new()
+	var gm := BoxMesh.new()
+	gm.size = Vector3(0.075, 0.042, 0.018)
+	guard.mesh = gm
+	guard.position = Vector3(0, 0, -0.075)
+	guard.material_override = hmat
+	root.add_child(guard)
+
+	var blade := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.014, 0.044, 0.24)
+	blade.mesh = bm
+	blade.position = Vector3(0, 0.004, -0.20)
+	var bmat := StandardMaterial3D.new()
+	bmat.albedo_color = Color(0.76, 0.80, 0.86)
+	bmat.metallic = 0.92
+	bmat.roughness = 0.24
+	blade.material_override = bmat
+	root.add_child(blade)
+	root.rotation_degrees = Vector3(12.0, -18.0, 22.0)
+	return root
+
+
 func _preload_weapon_model(wd: WeaponData) -> void:
+	if wd.weapon_id == "knife":
+		var k := _build_knife_viewmodel()
+		k.visible = false
+		model_pivot.add_child(k)
+		_weapon_models[wd.weapon_id] = k
+		return
 	if wd.model_path.is_empty() or not ResourceLoader.exists(wd.model_path):
 		return
 	var ps := load(wd.model_path) as PackedScene
@@ -585,9 +672,14 @@ func _emit_ammo() -> void:
 
 
 func _play_wpn_anim(anim_key: String) -> void:
-	if not _active_ap:
-		return
-	var full := "wpn/" + anim_key
-	if _active_ap.has_animation(full):
-		_active_ap.stop()
-		_active_ap.play(full)
+	if _active_ap:
+		var full := "wpn/" + anim_key
+		if _active_ap.has_animation(full):
+			_active_ap.stop()
+			_active_ap.play(full)
+	if _fp_arms_ap and current_weapon:
+		var prefix := "pistol_" if current_weapon.weapon_id in ["m9", "knife"] else "rifle_"
+		var arms_anim := "arms/" + prefix + anim_key
+		if _fp_arms_ap.has_animation(arms_anim):
+			_fp_arms_ap.stop()
+			_fp_arms_ap.play(arms_anim)

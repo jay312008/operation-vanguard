@@ -167,113 +167,161 @@ func _refresh_touch_visibility() -> void:
 
 
 func _build_touch_controls() -> void:
+	# Always-visible compact top-right camera & squad utility bar (works on both mobile & desktop!)
+	var top_bar := HBoxContainer.new()
+	top_bar.name = "TacticalActionBar"
+	top_bar.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	top_bar.offset_left = -312
+	top_bar.offset_top = 18
+	top_bar.offset_right = -18
+	top_bar.offset_bottom = 68
+	top_bar.add_theme_constant_override("separation", 10)
+	add_child(top_bar)
+
+	_make_circle_btn(top_bar, "CAM", "res://assets/ui/icons/cam.png", Vector2.ZERO, 46, Color(0.08, 0.15, 0.22, 0.78), func(down: bool) -> void:
+		if down and _player_ref and _player_ref.has_method("toggle_camera_mode"):
+			_player_ref.toggle_camera_mode()
+	, true)
+	_make_circle_btn(top_bar, "KNIFE", "res://assets/ui/icons/knife.png", Vector2.ZERO, 46, Color(0.16, 0.14, 0.10, 0.78), func(down: bool) -> void:
+		if down:
+			Input.action_press("melee")
+		else:
+			Input.action_release("melee")
+	, true)
+	_make_circle_btn(top_bar, "MOVE", "res://assets/ui/icons/move_cmd.png", Vector2.ZERO, 46, Color(0.10, 0.22, 0.16, 0.78), func(down: bool) -> void:
+		if down and _player_ref and _player_ref.has_method("issue_squad_command"):
+			_player_ref.issue_squad_command("move")
+	, true)
+	_make_circle_btn(top_bar, "MEDIC", "res://assets/ui/icons/medic.png", Vector2.ZERO, 46, Color(0.32, 0.10, 0.10, 0.82), func(down: bool) -> void:
+		if down and _player_ref and _player_ref.has_method("issue_squad_command"):
+			_player_ref.issue_squad_command("medic")
+	, true)
+	_make_circle_btn(top_bar, "NVG", "res://assets/ui/icons/nvg.png", Vector2.ZERO, 46, Color(0.08, 0.20, 0.12, 0.78), func(down: bool) -> void:
+		if down and _player_ref and _player_ref.has_method("toggle_nvg"):
+			_player_ref.toggle_nvg()
+	, true)
+
+	# Shift killfeed cleanly below the top-right utility bar
+	killfeed_box.offset_top = 78
+
 	_touch_root = Control.new()
 	_touch_root.name = "TouchControls"
 	_touch_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_touch_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_touch_root)
 
-	# Bottom-Left: Frosted-glass circular analog Virtual Joystick + Sprint button above it
+	# Bottom-Left: Frosted-glass circular analog Virtual Joystick + single SPRINT button above it (exact reference layout)
 	var joy := VirtualJoystick.new()
 	joy.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	joy.offset_left = 34
-	joy.offset_top = -256
-	joy.offset_right = 186
-	joy.offset_bottom = -104
+	joy.offset_left = 36
+	joy.offset_top = -252
+	joy.offset_right = 192
+	joy.offset_bottom = -96
 	joy.axis_changed.connect(func(v: Vector2) -> void:
 		if _player_ref and _player_ref.get("touch_move_vec") != null:
 			_player_ref.set("touch_move_vec", v)
 	)
 	_touch_root.add_child(joy)
 
-	var left_aux := Control.new()
-	left_aux.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	left_aux.offset_left = 28
-	left_aux.offset_top = -330
-	left_aux.offset_right = 240
-	left_aux.offset_bottom = -260
-	_touch_root.add_child(left_aux)
-	_make_circle_btn(left_aux, "SPRINT", "res://assets/ui/icons/sprint.png", Vector2(46, 0), 56, Color(0.08, 0.14, 0.18, 0.62), func(down: bool) -> void:
+	var sprint_holder := Control.new()
+	sprint_holder.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	sprint_holder.offset_left = 86
+	sprint_holder.offset_top = -320
+	sprint_holder.offset_right = 144
+	sprint_holder.offset_bottom = -262
+	_touch_root.add_child(sprint_holder)
+	_make_circle_btn(sprint_holder, "SPRINT", "res://assets/ui/icons/sprint.png", Vector2.ZERO, 56, Color(0.08, 0.14, 0.18, 0.64), func(down: bool) -> void:
 		if down:
 			Input.action_press("sprint")
 		else:
 			Input.action_release("sprint")
 	)
-	_make_circle_btn(left_aux, "MOVE!", "", Vector2(110, 4), 52, Color(0.14, 0.30, 0.22, 0.76), func(down: bool) -> void:
-		if down and _player_ref and _player_ref.has_method("issue_squad_command"):
-			_player_ref.issue_squad_command("move")
-	)
-	_make_circle_btn(left_aux, "MEDIC", "", Vector2(168, 4), 52, Color(0.62, 0.16, 0.16, 0.80), func(down: bool) -> void:
-		if down and _player_ref and _player_ref.has_method("issue_squad_command"):
-			_player_ref.issue_squad_command("medic")
-	)
-	_make_circle_btn(left_aux, "KNIFE", "", Vector2(-10, 4), 50, Color(0.28, 0.22, 0.12, 0.78), func(down: bool) -> void:
-		if down:
-			Input.action_press("melee")
-		else:
-			Input.action_release("melee")
-	)
 
-	# Bottom-Right: Circular frosted-glass combat cluster matching reference HUD
+	# Bottom-Right: Clean ergonomic arc matching reference screenshots (FIRE center-right, AIM top, RELOAD upper-left, CROUCH lower-left, JUMP right, FRAG lower-right)
 	var acts := Control.new()
 	acts.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	acts.offset_left = -310
-	acts.offset_top = -318
+	acts.offset_left = -316
+	acts.offset_top = -310
 	acts.offset_right = -18
-	acts.offset_bottom = -96
+	acts.offset_bottom = -92
 	_touch_root.add_child(acts)
 
-	_make_circle_btn(acts, "FIRE", "res://assets/ui/icons/fire.png", Vector2(126, 98), 88, Color(0.14, 0.22, 0.28, 0.72), func(down: bool) -> void:
+	_make_circle_btn(acts, "FIRE", "res://assets/ui/icons/fire.png", Vector2(126, 94), 92, Color(0.14, 0.22, 0.28, 0.76), func(down: bool) -> void:
 		if down:
 			Input.action_press("fire")
 		else:
 			Input.action_release("fire")
 	)
-	_make_circle_btn(acts, "AIM", "res://assets/ui/icons/aim.png", Vector2(168, 12), 68, Color(0.08, 0.14, 0.18, 0.64), func(down: bool) -> void:
+	_make_circle_btn(acts, "AIM", "res://assets/ui/icons/aim.png", Vector2(168, 8), 66, Color(0.08, 0.14, 0.18, 0.66), func(down: bool) -> void:
 		if down:
 			Input.action_press("aim")
 		else:
 			Input.action_release("aim")
 	)
-	_make_circle_btn(acts, "RELOAD", "res://assets/ui/icons/reload.png", Vector2(72, 46), 62, Color(0.08, 0.14, 0.18, 0.64), func(down: bool) -> void:
+	_make_circle_btn(acts, "RELOAD", "res://assets/ui/icons/reload.png", Vector2(68, 36), 60, Color(0.08, 0.14, 0.18, 0.66), func(down: bool) -> void:
 		if down:
 			Input.action_press("reload")
 		else:
 			Input.action_release("reload")
 	)
-	_make_circle_btn(acts, "JUMP", "res://assets/ui/icons/jump.png", Vector2(224, 96), 62, Color(0.08, 0.14, 0.18, 0.64), func(down: bool) -> void:
+	_make_circle_btn(acts, "JUMP", "res://assets/ui/icons/jump.png", Vector2(230, 86), 60, Color(0.08, 0.14, 0.18, 0.66), func(down: bool) -> void:
 		if down:
 			Input.action_press("jump")
 		else:
 			Input.action_release("jump")
 	)
-	_make_circle_btn(acts, "CROUCH", "res://assets/ui/icons/crouch.png", Vector2(52, 128), 60, Color(0.08, 0.14, 0.18, 0.64), func(down: bool) -> void:
+	_make_circle_btn(acts, "CROUCH", "res://assets/ui/icons/crouch.png", Vector2(46, 122), 60, Color(0.08, 0.14, 0.18, 0.66), func(down: bool) -> void:
 		if down and _player_ref and _player_ref.get("touch_crouch_toggle") != null:
 			_player_ref.set("touch_crouch_toggle", not bool(_player_ref.get("touch_crouch_toggle")))
 	)
-	_make_circle_btn(acts, "FRAG", "res://assets/ui/icons/frag.png", Vector2(226, 166), 58, Color(0.12, 0.20, 0.16, 0.68), func(down: bool) -> void:
+	_make_circle_btn(acts, "FRAG", "res://assets/ui/icons/frag.png", Vector2(228, 158), 58, Color(0.12, 0.20, 0.16, 0.70), func(down: bool) -> void:
 		if down:
 			Input.action_press("grenade")
 		else:
 			Input.action_release("grenade")
 	)
-	_make_circle_btn(acts, "CAM", "", Vector2(0, 62), 52, Color(0.10, 0.18, 0.26, 0.72), func(down: bool) -> void:
-		if down and _player_ref and _player_ref.has_method("toggle_camera_mode"):
-			_player_ref.toggle_camera_mode()
-	)
-	_make_circle_btn(acts, "USE", "", Vector2(0, 0), 52, Color(0.14, 0.36, 0.22, 0.76), func(down: bool) -> void:
+	_make_circle_btn(acts, "USE", "res://assets/ui/icons/use.png", Vector2(126, 12), 54, Color(0.14, 0.34, 0.20, 0.78), func(down: bool) -> void:
 		if down:
 			Input.action_press("interact")
 		else:
 			Input.action_release("interact")
 	)
 
+	# Bottom-Center Weapon Switcher pills (tappable on mobile + clickable on desktop)
+	var wbar := HBoxContainer.new()
+	wbar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	wbar.offset_left = -168
+	wbar.offset_top = -46
+	wbar.offset_right = 168
+	wbar.offset_bottom = -12
+	wbar.alignment = BoxContainer.ALIGNMENT_CENTER
+	wbar.add_theme_constant_override("separation", 8)
+	_touch_root.add_child(wbar)
+	for pair in [[0, "M4A1"], [1, "M9"], [2, "M870"], [3, "KNIFE"]]:
+		var wb := Button.new()
+		wb.text = str(pair[1])
+		wb.custom_minimum_size = Vector2(74, 32)
+		wb.focus_mode = Control.FOCUS_NONE
+		wb.add_theme_font_size_override("font_size", 12)
+		var slot: int = int(pair[0])
+		wb.pressed.connect(func() -> void:
+			if _player_ref:
+				var wc := _player_ref.find_child("WeaponController", true, false)
+				if wc and wc.has_method("equip_slot"):
+					wc.equip_slot(slot)
+		)
+		wbar.add_child(wb)
 
-func _make_circle_btn(parent: Control, label: String, icon_path: String, pos: Vector2, diameter: int, bg: Color, cb: Callable) -> Button:
+
+func _make_circle_btn(parent: Control, label: String, icon_path: String, pos: Vector2, diameter: int, bg: Color, cb: Callable, use_min_size: bool = false) -> Button:
 	var b := Button.new()
-	b.position = pos
-	b.size = Vector2(diameter, diameter)
+	if use_min_size:
+		b.custom_minimum_size = Vector2(diameter, diameter)
+	else:
+		b.position = pos
+		b.size = Vector2(diameter, diameter)
 	b.focus_mode = Control.FOCUS_NONE
+	b.tooltip_text = label
 	b.expand_icon = true
 	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if not icon_path.is_empty() and ResourceLoader.exists(icon_path):
@@ -281,7 +329,7 @@ func _make_circle_btn(parent: Control, label: String, icon_path: String, pos: Ve
 		b.text = ""
 	else:
 		b.text = label
-		b.add_theme_font_size_override("font_size", 12)
+		b.add_theme_font_size_override("font_size", 11)
 
 	var st_norm := StyleBoxFlat.new()
 	st_norm.bg_color = bg
@@ -294,13 +342,13 @@ func _make_circle_btn(parent: Control, label: String, icon_path: String, pos: Ve
 	st_norm.corner_radius_top_right = diameter / 2
 	st_norm.corner_radius_bottom_right = diameter / 2
 	st_norm.corner_radius_bottom_left = diameter / 2
-	st_norm.content_margin_left = 10
-	st_norm.content_margin_right = 10
-	st_norm.content_margin_top = 10
-	st_norm.content_margin_bottom = 10
+	st_norm.content_margin_left = 9
+	st_norm.content_margin_right = 9
+	st_norm.content_margin_top = 9
+	st_norm.content_margin_bottom = 9
 
 	var st_press := st_norm.duplicate() as StyleBoxFlat
-	st_press.bg_color = Color(0.92, 0.66, 0.18, 0.75)
+	st_press.bg_color = Color(0.92, 0.66, 0.18, 0.78)
 	st_press.border_color = Color(1.0, 0.92, 0.62, 1.0)
 
 	b.add_theme_stylebox_override("normal", st_norm)
