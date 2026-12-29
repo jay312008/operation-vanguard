@@ -65,6 +65,9 @@ func _ready() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if is_dead or get_tree().paused:
 		return
+	if event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var mm := event as InputEventMouseMotion
 		var sens := SettingsManager.mouse_sensitivity
