@@ -34,6 +34,7 @@ const THUMBS := {
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	get_tree().paused = false
+	AudioManager.play_music("menu_theme", -6.0)
 	_close_all_panels()
 	_populate_difficulty()
 	_populate_touch_modes()

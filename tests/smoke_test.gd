@@ -135,7 +135,7 @@ func _check_player_weapons_and_combat() -> void:
 	var wc := player.find_child("WeaponController", true, false)
 	_assert(wc != null, "Player has WeaponController")
 	if wc:
-		_assert(wc.weapons.size() == 3, "WeaponController loaded 3 weapons (M4A1, M9, M870)")
+		_assert(wc.weapons.size() == 4, "WeaponController loaded 4 weapons (M4A1, M9, M870, Combat Knife)")
 		for i in range(3):
 			wc.call("equip_slot", i, true)
 			var wid: String = wc.current_weapon.weapon_id

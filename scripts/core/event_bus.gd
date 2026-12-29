@@ -4,7 +4,11 @@ extends Node
 signal player_health_changed(current: float, max_hp: float)
 signal player_damaged_from(source_pos: Vector3, amount: float)
 signal player_stance_changed(stance_name: String)
+signal player_downed()
+signal player_revived()
 signal player_died()
+signal revive_progress_changed(visible: bool, text: String, progress: float)
+signal killstreak_banner(title: String, subtitle: String, color: Color)
 
 signal weapon_equipped(weapon_data: Resource, slot_index: int)
 signal ammo_updated(mag: int, reserve: int, weapon_name: String)

@@ -36,6 +36,7 @@ const CROUCH_EYE_Y := 0.94
 
 var health: float = 100.0
 var is_dead: bool = false
+var is_downed: bool = false
 var is_sprinting: bool = false
 var is_crouching: bool = false
 var is_sliding: bool = false
@@ -47,6 +48,7 @@ var is_third_person: bool = true
 var touch_move_vec: Vector2 = Vector2.ZERO
 var touch_crouch_toggle: bool = false
 
+var _bleedout_timer: float = 0.0
 var _slide_timer: float = 0.0
 var _slide_dir: Vector3 = Vector3.ZERO
 var _vault_timer: float = 0.0
@@ -127,6 +129,28 @@ func toggle_camera_mode() -> void:
 	AudioManager.play_ui("ui_click", -5.0, 0.04)
 
 
+func issue_squad_command(cmd: String) -> void:
+	var allies := get_tree().get_nodes_in_group("allies")
+	match cmd:
+		"move":
+			var target := global_position - transform.basis.z * 14.0
+			for a in allies:
+				if a.has_method("issue_order"):
+					a.issue_order(SquadAlly.Order.ADVANCE, target)
+		"follow":
+			for a in allies:
+				if a.has_method("issue_order"):
+					a.issue_order(SquadAlly.Order.FOLLOW, global_position)
+		"medic":
+			AudioManager.play_voice("cmd_down" if is_downed else "cmd_incoming")
+			for a in allies:
+				if a.has_method("call_for_medic"):
+					a.call_for_medic()
+		"incoming":
+			AudioManager.play_voice("cmd_incoming")
+			EventBus.radio_message.emit("VANGUARD", "ENEMY INCOMING! TAKE COVER!", 2.5)
+
+
 func notify_weapon_fired() -> void:
 	_body_fire_timer = 0.24
 	if _body_ap and _body_ap.has_animation("soldier_clips/fire"):
@@ -161,10 +185,24 @@ func _unhandled_input(event: InputEvent) -> void:
 		toggle_nvg()
 	elif event.is_action_pressed("toggle_camera"):
 		toggle_camera_mode()
+	elif event is InputEventKey and event.pressed and not event.echo:
+		var kc := (event as InputEventKey).physical_keycode
+		if kc == KEY_X:
+			issue_squad_command("move")
+		elif kc == KEY_Z:
+			issue_squad_command("follow")
+		elif kc == KEY_Q:
+			issue_squad_command("medic")
+		elif kc == KEY_4 and weapon_controller:
+			weapon_controller.equip_slot(3)
 
 
 func _physics_process(delta: float) -> void:
 	if is_dead:
+		return
+
+	if is_downed:
+		_process_downed(delta)
 		return
 
 	_handle_health_regen(delta)
@@ -174,6 +212,37 @@ func _physics_process(delta: float) -> void:
 		_handle_movement(delta)
 	_handle_interaction(delta)
 	_update_third_person_visuals(delta)
+
+
+func _process_downed(delta: float) -> void:
+	_bleedout_timer -= delta
+	head.position.y = lerpf(head.position.y, 0.52, clampf(delta * 8.0, 0.0, 1.0))
+	if third_person_body:
+		third_person_body.scale.y = lerpf(third_person_body.scale.y, 0.45, clampf(delta * 8.0, 0.0, 1.0))
+	# Very slow crawl while downed
+	var kb_vec := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	var input_vec := kb_vec if kb_vec.length_squared() > 0.01 else touch_move_vec
+	var move_dir := (transform.basis * Vector3(input_vec.x, 0.0, input_vec.y)).normalized()
+	velocity.x = move_dir.x * 1.15
+	velocity.z = move_dir.z * 1.15
+	if not is_on_floor():
+		velocity.y -= GRAVITY * delta
+	move_and_slide()
+	EventBus.player_stance_changed.emit("DOWNED • BLEEDOUT %ds" % ceili(maxf(0.0, _bleedout_timer)))
+	if _bleedout_timer <= 0.0:
+		is_downed = false
+		is_dead = true
+		EventBus.player_died.emit()
+
+
+func complete_revive(restored_hp: float = 70.0) -> void:
+	is_downed = false
+	health = clampf(restored_hp, 25.0, max_health)
+	_regen_cooldown = 2.0
+	if third_person_body:
+		third_person_body.scale.y = 1.0
+	EventBus.player_health_changed.emit(health, max_health)
+	EventBus.player_revived.emit()
 
 
 func _try_start_vault() -> bool:
@@ -401,8 +470,26 @@ func take_damage(amount: float, source_pos: Vector3 = Vector3.ZERO, _is_headshot
 	EventBus.player_health_changed.emit(health, max_health)
 	EventBus.player_damaged_from.emit(source_pos, scaled)
 	if health <= 0.0:
-		is_dead = true
-		EventBus.player_died.emit()
+		if not is_downed and _has_alive_ally():
+			is_downed = true
+			_bleedout_timer = 26.0
+			if weapon_controller:
+				weapon_controller.equip_slot(1, true)  # Pull M9 sidearm for Last Stand!
+			AudioManager.play_voice("cmd_down")
+			EventBus.radio_message.emit("VANGUARD", "I'M DOWN! NEED A MEDIC!", 3.2)
+			EventBus.player_downed.emit()
+		elif not is_downed:
+			is_dead = true
+			EventBus.player_died.emit()
+
+
+func _has_alive_ally() -> bool:
+	if not is_inside_tree():
+		return false
+	for a in get_tree().get_nodes_in_group("allies"):
+		if is_instance_valid(a) and a.has_method("is_able_to_revive") and bool(a.is_able_to_revive()):
+			return true
+	return false
 
 
 func resupply(ammo_mult: float = 1.0, heal_amount: float = 35.0, grenade_amount: int = 1) -> void:

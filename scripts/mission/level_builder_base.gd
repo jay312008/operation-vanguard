@@ -8,8 +8,13 @@ extends Node3D
 @export var enterable_building_pos: Vector3 = Vector3(-16.0, 0.0, 14.0)
 
 
+const ALLY_SCENE: PackedScene = preload("res://scenes/enemies/squad_ally.tscn")
+
+
 func _ready() -> void:
 	_build_enterable_tactical_house(enterable_building_pos)
+	_spawn_squad_partner()
+	AudioManager.play_music("combat_action", -9.0)
 
 	var props_root := get_node_or_null(props_root_path)
 	if props_root:
@@ -23,6 +28,18 @@ func _ready() -> void:
 
 	if bake_navmesh_at_runtime and DisplayServer.get_name() != "headless":
 		_bake_navmesh.call_deferred()
+
+
+func _spawn_squad_partner() -> void:
+	if not ALLY_SCENE:
+		return
+	var player := get_node_or_null("Player") as Node3D
+	var ally := ALLY_SCENE.instantiate() as Node3D
+	add_child(ally)
+	if player:
+		ally.global_position = player.global_position + Vector3(2.4, 0.0, 1.4)
+	else:
+		ally.global_position = Vector3(2.4, 0.1, 28.0)
 
 
 func _build_enterable_tactical_house(origin: Vector3) -> void:

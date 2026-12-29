@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/weapon_data.gd" id="1_wd"]
+
+[resource]
+script = ExtResource("1_wd")
+weapon_id = "knife"
+display_name = "COMBAT KNIFE"
+slot_index = 3
+category = "MELEE"
+damage = 68.0
+headshot_multiplier = 2.0
+fire_rate = 0.36
+is_automatic = false
+magazine_size = 1
+reserve_ammo = 1
+reload_time = 0.1
+pellets = 1
+hip_spread_deg = 0.0
+ads_spread_deg = 0.0
+recoil_pitch = 0.3
+recoil_yaw = 0.2
+ads_fov = 72.0
+shot_range = 3.0
+hip_position = Vector3(0.24, -0.22, -0.44)
+ads_position = Vector3(0.14, -0.18, -0.38)
+fire_sfx_key = "melee_slash"
+model_path = ""
+albedo_path = ""

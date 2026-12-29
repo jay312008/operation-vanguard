@@ -8,6 +8,7 @@ extends Node3D
 	"res://data/weapons/m4a1_rifle.tres",
 	"res://data/weapons/m9_pistol.tres",
 	"res://data/weapons/m870_shotgun.tres",
+	"res://data/weapons/combat_knife.tres",
 ]
 @export var frag_scene: PackedScene = preload("res://scenes/combat/frag_grenade.tscn")
 
@@ -333,6 +334,9 @@ func set_viewmodel_visible(vis: bool) -> void:
 func try_fire() -> bool:
 	if not current_weapon or is_reloading or _fire_timer > 0.0:
 		return false
+	if current_weapon.weapon_id == "knife":
+		perform_melee()
+		return true
 	var st: Dictionary = ammo_state[current_weapon.weapon_id]
 	if int(st["mag"]) <= 0:
 		AudioManager.play_ui("no_bullets", -2.5, 0.05, "Weapons")
@@ -432,6 +436,8 @@ func _fire_hitscan_pellets() -> void:
 				var is_kill := bool(res.get("is_kill", false))
 				EventBus.hit_confirmed.emit(is_hs, is_kill, float(res.get("damage", 0.0)))
 				AudioManager.play_ui("headshot_dink" if is_hs else "hitmarker", -1.0 if is_hs else -3.0, 0.04)
+				if is_kill:
+					_record_player_kill(is_hs, false)
 				if world_root:
 					ImpactVFX.spawn_blood_impact(world_root, hit_pos, hit_normal, is_hs)
 		elif collider and collider.has_method("take_damage"):
@@ -472,11 +478,40 @@ func _finish_reload() -> void:
 	EventBus.reloading_state_changed.emit(false, 0.0)
 
 
+var _combo_step: int = 0
+var _combo_reset_timer: float = 0.0
+var _multi_kill_count: int = 0
+var _multi_kill_timer: float = 0.0
+
+
+func _record_player_kill(is_headshot: bool, is_knife: bool) -> void:
+	var now := Time.get_ticks_msec() * 0.001
+	if now - _multi_kill_timer <= 4.5:
+		_multi_kill_count += 1
+	else:
+		_multi_kill_count = 1
+	_multi_kill_timer = now
+
+	if is_knife:
+		AudioManager.play_voice("kill_knife")
+		EventBus.killstreak_banner.emit("KNIFE ELIMINATION!", "COMBO x%d" % maxi(1, _combo_step), Color(1.0, 0.42, 0.22))
+	elif _multi_kill_count >= 3:
+		AudioManager.play_voice("kill_triple")
+		EventBus.killstreak_banner.emit("TRIPLE KILL!", "UNSTOPPABLE STREAK x%d" % _multi_kill_count, Color(1.0, 0.28, 0.18))
+	elif _multi_kill_count == 2:
+		AudioManager.play_voice("kill_double")
+		EventBus.killstreak_banner.emit("DOUBLE KILL!", "RAPID ELIMINATION", Color(1.0, 0.78, 0.22))
+	elif is_headshot:
+		EventBus.killstreak_banner.emit("HEADSHOT!", "CRITICAL 2.5x KILL", Color(1.0, 0.85, 0.24))
+
+
 func throw_grenade() -> void:
 	if grenade_count <= 0 or not frag_scene or not is_inside_tree():
 		return
 	grenade_count -= 1
 	EventBus.grenade_count_changed.emit(grenade_count)
+	AudioManager.play_voice("cmd_grenade")
+	EventBus.radio_message.emit("VANGUARD", "FRAG OUT! TAKE COVER!", 2.0)
 	var g := frag_scene.instantiate() as RigidBody3D
 	var world_root := get_tree().current_scene if get_tree().current_scene else get_parent()
 	world_root.add_child(g)
@@ -488,12 +523,25 @@ func throw_grenade() -> void:
 func perform_melee() -> void:
 	if _melee_timer > 0.0 or not is_inside_tree():
 		return
-	_melee_timer = 0.52
-	_melee_punch_z = -0.22
-	AudioManager.play_ui("melee_slash", -2.0, 0.08, "SFX")
+	var now := Time.get_ticks_msec() * 0.001
+	if now - _combo_reset_timer <= 1.45:
+		_combo_step = (_combo_step % 3) + 1
+	else:
+		_combo_step = 1
+	_combo_reset_timer = now
+
+	var dmg := 68.0 if _combo_step == 1 else (88.0 if _combo_step == 2 else 130.0)
+	_melee_timer = 0.38 if _combo_step < 3 else 0.56
+	_melee_punch_z = -0.24 if _combo_step < 3 else -0.34
+	AudioManager.play_ui("melee_slash", -1.5, 0.10, "SFX")
+	if _player_ref and _player_ref.has_method("notify_weapon_fired"):
+		_player_ref.notify_weapon_fired()
+
 	var space := get_world_3d().direct_space_state
-	var origin := global_position
-	var end_pos := origin - global_transform.basis.z * 2.5
+	var active_cam := get_viewport().get_camera_3d()
+	var origin := active_cam.global_position if active_cam else global_position
+	var fwd := -active_cam.global_transform.basis.z if active_cam else -global_transform.basis.z
+	var end_pos := origin + fwd * 3.4
 	var query := PhysicsRayQueryParameters3D.create(origin, end_pos, CollisionLayers.HITSCAN_MASK)
 	query.collide_with_areas = true
 	query.collide_with_bodies = true
@@ -503,12 +551,17 @@ func perform_melee() -> void:
 	if not hit.is_empty():
 		var col = hit["collider"]
 		if col is EnemyHitbox:
-			var res: Dictionary = (col as EnemyHitbox).apply_hit(75.0, hit["position"], hit["normal"])
+			var res: Dictionary = (col as EnemyHitbox).apply_hit(dmg, hit["position"], hit["normal"])
 			if bool(res.get("applied", false)):
-				EventBus.hit_confirmed.emit(false, bool(res.get("is_kill", false)), 75.0)
-				AudioManager.play_ui("hitmarker", 0.0, 0.05)
+				var is_kill := bool(res.get("is_kill", false))
+				EventBus.hit_confirmed.emit(false, is_kill, dmg)
+				AudioManager.play_ui("headshot_dink" if _combo_step == 3 else "hitmarker", 0.0, 0.05)
+				if is_kill:
+					_record_player_kill(false, true)
+				elif _combo_step >= 2:
+					EventBus.killstreak_banner.emit("KNIFE COMBO x%d!" % _combo_step, "%d DMG" % int(dmg), Color(1.0, 0.72, 0.24))
 		elif col and col.has_method("take_damage"):
-			col.take_damage(75.0, origin, false)
+			col.take_damage(dmg, origin, false)
 
 
 func resupply(ammo_mult: float = 1.0, add_grenades: int = 1) -> void:

@@ -91,14 +91,56 @@ func _ready() -> void:
 	EventBus.extraction_timer_updated.connect(_on_extraction_timer)
 	EventBus.nvg_toggled.connect(_on_nvg_toggled)
 	EventBus.boss_health_changed.connect(_on_boss_health)
+	EventBus.revive_progress_changed.connect(_on_revive_progress)
+	EventBus.killstreak_banner.connect(_on_killstreak_banner)
 	SettingsManager.settings_changed.connect(_refresh_touch_visibility)
 	_build_radar_minimap()
+	_build_killstreak_banner()
 	_build_touch_controls()
 	_refresh_touch_visibility()
 
 
 var _touch_root: Control = null
 var _radar: TacticalRadar = null
+var _streak_label: Label = null
+var _streak_tween: Tween = null
+
+
+func _build_killstreak_banner() -> void:
+	_streak_label = Label.new()
+	_streak_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_streak_label.offset_left = -260
+	_streak_label.offset_top = 172
+	_streak_label.offset_right = 260
+	_streak_label.offset_bottom = 228
+	_streak_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_streak_label.add_theme_font_size_override("font_size", 26)
+	_streak_label.visible = false
+	_streak_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_streak_label)
+
+
+func _on_killstreak_banner(title: String, subtitle: String, color: Color) -> void:
+	if not _streak_label:
+		return
+	_streak_label.text = "%s\n%s" % [title, subtitle]
+	_streak_label.add_theme_color_override("font_color", color)
+	_streak_label.visible = true
+	_streak_label.modulate.a = 1.0
+	if _streak_tween and _streak_tween.is_valid():
+		_streak_tween.kill()
+	_streak_tween = create_tween()
+	_streak_tween.tween_interval(1.35)
+	_streak_tween.tween_property(_streak_label, "modulate:a", 0.0, 0.45)
+	_streak_tween.tween_callback(func() -> void: _streak_label.visible = false)
+
+
+func _on_revive_progress(is_vis: bool, text: String, progress: float) -> void:
+	interact_box.visible = is_vis
+	if is_vis:
+		interact_label.text = text
+		interact_bar.visible = true
+		interact_bar.value = clampf(progress, 0.0, 1.0) * 100.0
 
 
 func _build_radar_minimap() -> void:
@@ -146,16 +188,30 @@ func _build_touch_controls() -> void:
 
 	var left_aux := Control.new()
 	left_aux.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	left_aux.offset_left = 74
-	left_aux.offset_top = -326
-	left_aux.offset_right = 146
+	left_aux.offset_left = 28
+	left_aux.offset_top = -330
+	left_aux.offset_right = 240
 	left_aux.offset_bottom = -260
 	_touch_root.add_child(left_aux)
-	_make_circle_btn(left_aux, "SPRINT", "res://assets/ui/icons/sprint.png", Vector2(0, 0), 58, Color(0.08, 0.14, 0.18, 0.62), func(down: bool) -> void:
+	_make_circle_btn(left_aux, "SPRINT", "res://assets/ui/icons/sprint.png", Vector2(46, 0), 56, Color(0.08, 0.14, 0.18, 0.62), func(down: bool) -> void:
 		if down:
 			Input.action_press("sprint")
 		else:
 			Input.action_release("sprint")
+	)
+	_make_circle_btn(left_aux, "MOVE!", "", Vector2(110, 4), 52, Color(0.14, 0.30, 0.22, 0.76), func(down: bool) -> void:
+		if down and _player_ref and _player_ref.has_method("issue_squad_command"):
+			_player_ref.issue_squad_command("move")
+	)
+	_make_circle_btn(left_aux, "MEDIC", "", Vector2(168, 4), 52, Color(0.62, 0.16, 0.16, 0.80), func(down: bool) -> void:
+		if down and _player_ref and _player_ref.has_method("issue_squad_command"):
+			_player_ref.issue_squad_command("medic")
+	)
+	_make_circle_btn(left_aux, "KNIFE", "", Vector2(-10, 4), 50, Color(0.28, 0.22, 0.12, 0.78), func(down: bool) -> void:
+		if down:
+			Input.action_press("melee")
+		else:
+			Input.action_release("melee")
 	)
 
 	# Bottom-Right: Circular frosted-glass combat cluster matching reference HUD

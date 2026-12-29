@@ -23,6 +23,7 @@ func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	fade_rect.color = Color(0.03, 0.04, 0.06, 1.0)
 	logo.modulate.a = 0.0
+	AudioManager.play_music("menu_theme", -6.0)
 	AudioManager.play_ui("nvg_toggle", -5.0, 0.0)
 	var tw := create_tween()
 	tw.set_parallel(true)

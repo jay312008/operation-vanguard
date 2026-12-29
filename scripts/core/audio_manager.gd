@@ -37,6 +37,23 @@ const STREAM_PATHS := {
 	"objective_complete": "res://assets/audio/generated/objective_complete.wav",
 	"melee_slash": "res://assets/audio/generated/melee_slash.wav",
 	"player_hurt": "res://assets/audio/generated/player_hurt.wav",
+	"syringe_heal": "res://assets/audio/generated/syringe_heal.wav",
+	"menu_theme": "res://assets/audio/music/menu_theme.wav",
+	"combat_action": "res://assets/audio/music/combat_action.wav",
+	"cmd_move": "res://assets/audio/voices/cmd_move.wav",
+	"cmd_follow": "res://assets/audio/voices/cmd_follow.wav",
+	"cmd_hold": "res://assets/audio/voices/cmd_hold.wav",
+	"cmd_incoming": "res://assets/audio/voices/cmd_incoming.wav",
+	"cmd_grenade": "res://assets/audio/voices/cmd_grenade.wav",
+	"cmd_down": "res://assets/audio/voices/cmd_down.wav",
+	"cmd_reviving": "res://assets/audio/voices/cmd_reviving.wav",
+	"cmd_revived": "res://assets/audio/voices/cmd_revived.wav",
+	"enemy_contact": "res://assets/audio/voices/enemy_contact.wav",
+	"enemy_flank": "res://assets/audio/voices/enemy_flank.wav",
+	"enemy_down": "res://assets/audio/voices/enemy_down.wav",
+	"kill_double": "res://assets/audio/voices/kill_double.wav",
+	"kill_triple": "res://assets/audio/voices/kill_triple.wav",
+	"kill_knife": "res://assets/audio/voices/kill_knife.wav",
 }
 
 const POOL_2D_SIZE := 10
@@ -45,6 +62,9 @@ const POOL_3D_SIZE := 20
 var _streams: Dictionary = {}
 var _pool_2d: Array[AudioStreamPlayer] = []
 var _pool_3d: Array[AudioStreamPlayer3D] = []
+var _music_player: AudioStreamPlayer = null
+var _voice_player: AudioStreamPlayer = null
+var _current_music_key: String = ""
 var _next_2d: int = 0
 var _next_3d: int = 0
 
@@ -57,6 +77,14 @@ func _ready() -> void:
 			var stream := load(path) as AudioStream
 			if stream:
 				_streams[key] = stream
+
+	_music_player = AudioStreamPlayer.new()
+	_music_player.bus = "Ambience"
+	add_child(_music_player)
+
+	_voice_player = AudioStreamPlayer.new()
+	_voice_player.bus = "SFX"
+	add_child(_voice_player)
 
 	for _i in range(POOL_2D_SIZE):
 		var p := AudioStreamPlayer.new()
@@ -71,6 +99,41 @@ func _ready() -> void:
 		p3.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
 		add_child(p3)
 		_pool_3d.append(p3)
+
+
+func play_music(key: String, volume_db: float = -7.0) -> void:
+	if not _music_player or _current_music_key == key and _music_player.playing:
+		return
+	var stream := _streams.get(key) as AudioStream
+	if not stream:
+		return
+	if stream is AudioStreamWAV:
+		var wav := (stream as AudioStreamWAV).duplicate() as AudioStreamWAV
+		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		wav.loop_begin = 0
+		wav.loop_end = int(wav.get_length() * wav.mix_rate)
+		stream = wav
+	_current_music_key = key
+	_music_player.stop()
+	_music_player.stream = stream
+	_music_player.volume_db = volume_db
+	_music_player.play()
+
+
+func stop_music() -> void:
+	_current_music_key = ""
+	if _music_player:
+		_music_player.stop()
+
+
+func play_voice(key: String, volume_db: float = 0.0) -> void:
+	var stream := _streams.get(key) as AudioStream
+	if not stream or not _voice_player:
+		return
+	_voice_player.stop()
+	_voice_player.stream = stream
+	_voice_player.volume_db = volume_db
+	_voice_player.play()
 
 
 func has_stream(key: String) -> bool:

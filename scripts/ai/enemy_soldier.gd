@@ -225,6 +225,17 @@ func alert_at(pos: Vector3) -> void:
 	_time_since_seen = 0.0
 
 
+static var _last_bark_msec: int = 0
+
+
+func _play_enemy_bark(key: String, min_gap_ms: int = 3800) -> void:
+	var now := Time.get_ticks_msec()
+	if now - _last_bark_msec < min_gap_ms:
+		return
+	_last_bark_msec = now
+	AudioManager.play_3d(key, global_position, "SFX", 1.5, 0.06, 48.0)
+
+
 func _physics_process(delta: float) -> void:
 	if _state == State.DEAD:
 		return
@@ -268,6 +279,7 @@ func _physics_process(delta: float) -> void:
 	if can_see:
 		if not _detected_player:
 			_propagate_squad_alert(_player.global_position)
+			_play_enemy_bark("enemy_contact")
 		_detected_player = true
 		_last_known_pos = _player.global_position
 		_time_since_seen = 0.0

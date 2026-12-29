@@ -1,0 +1,53 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/ai/squad_ally.gd" id="1_sa"]
+[ext_resource type="PackedScene" path="res://assets/characters/soldier/NPC_soldier.fbx" id="2_sol"]
+[ext_resource type="PackedScene" path="res://assets/weapons/rifle/Rifle_01.fbx" id="3_rif"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_ally"]
+radius = 0.36
+height = 1.75
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_revive"]
+radius = 1.6
+
+[node name="SquadAlly" type="CharacterBody3D" groups=["allies"]]
+collision_layer = 2
+collision_mask = 5
+script = ExtResource("1_sa")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.88, 0)
+shape = SubResource("CapsuleShape3D_ally")
+
+[node name="SoldierModel" parent="." instance=ExtResource("2_sol")]
+transform = Transform3D(-1, 0, -8.74228e-08, 0, 1, 0, 8.74228e-08, 0, -1, 0, 0.017, 0)
+
+[node name="RightHandWeaponAttachment" type="BoneAttachment3D" parent="."]
+bone_name = "mixamorig_RightHand"
+use_external_skeleton = true
+external_skeleton = NodePath("../SoldierModel/Skeleton3D")
+
+[node name="AllyRifle" parent="RightHandWeaponAttachment" instance=ExtResource("3_rif")]
+transform = Transform3D(0, 0.8, 0, 0.8, 0, 0, 0, 0, -0.8, -0.03, 0.02, 0)
+
+[node name="MuzzleLight" type="OmniLight3D" parent="RightHandWeaponAttachment/AllyRifle"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.65, 0.12, 0)
+light_color = Color(0.42, 0.88, 1, 1)
+light_energy = 0.0
+omni_range = 7.0
+
+[node name="Badge" type="Label3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.08, 0)
+billboard = 1
+modulate = Color(0.35, 0.94, 1, 1)
+text = "SGT. GHOST [ALLY]"
+font_size = 34
+
+[node name="ReviveArea" type="Area3D" parent="."]
+collision_layer = 0
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="ReviveArea"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, 0)
+shape = SubResource("SphereShape3D_revive")
