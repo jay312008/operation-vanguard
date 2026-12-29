@@ -15,7 +15,14 @@ func _ready() -> void:
 	collision_layer = CollisionLayers.PROJECTILE
 	collision_mask = CollisionLayers.WORLD | CollisionLayers.ENEMY
 	contact_monitor = true
-	max_contacts_reported = 2
+	max_contacts_reported = 4
+	gravity_scale = 1.45
+	linear_damp = 0.15
+	angular_damp = 0.35
+	var pm := PhysicsMaterial.new()
+	pm.bounce = 0.44
+	pm.friction = 0.62
+	physics_material_override = pm
 	body_entered.connect(_on_body_entered)
 	AudioManager.play_3d("grenade_pin", global_position, "Weapons", -2.0, 0.05, 20.0)
 	get_tree().create_timer(fuse_time).timeout.connect(explode, CONNECT_ONE_SHOT)

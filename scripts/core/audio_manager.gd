@@ -39,7 +39,7 @@ const STREAM_PATHS := {
 	"player_hurt": "res://assets/audio/generated/player_hurt.wav",
 	"syringe_heal": "res://assets/audio/generated/syringe_heal.wav",
 	"menu_theme": "res://assets/audio/music/menu_theme.wav",
-	"combat_action": "res://assets/audio/music/combat_action.wav",
+	"combat_action": "res://assets/audio/music/combat_action.mp3",
 	"cmd_move": "res://assets/audio/voices/cmd_move.wav",
 	"cmd_follow": "res://assets/audio/voices/cmd_follow.wav",
 	"cmd_hold": "res://assets/audio/voices/cmd_hold.wav",
@@ -113,6 +113,10 @@ func play_music(key: String, volume_db: float = -7.0) -> void:
 		wav.loop_begin = 0
 		wav.loop_end = int(wav.get_length() * wav.mix_rate)
 		stream = wav
+	elif stream is AudioStreamMP3:
+		var mp3 := (stream as AudioStreamMP3).duplicate() as AudioStreamMP3
+		mp3.loop = true
+		stream = mp3
 	_current_music_key = key
 	_music_player.stop()
 	_music_player.stream = stream

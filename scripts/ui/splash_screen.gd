@@ -23,18 +23,22 @@ func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	fade_rect.color = Color(0.03, 0.04, 0.06, 1.0)
 	logo.modulate.a = 0.0
+	logo.scale = Vector2(0.84, 0.84)
 	AudioManager.play_music("menu_theme", -6.0)
 	AudioManager.play_ui("nvg_toggle", -5.0, 0.0)
-	var tw := create_tween()
+	var tw := create_tween().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 	tw.set_parallel(true)
-	tw.tween_property(fade_rect, "color:a", 0.0, 0.45)
-	tw.tween_property(logo, "modulate:a", 1.0, 0.65)
+	tw.tween_property(fade_rect, "color:a", 0.0, 0.55)
+	tw.tween_property(logo, "modulate:a", 1.0, 0.75)
+	tw.tween_property(logo, "scale", Vector2.ONE, 0.95)
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if _transitioning:
 		return
-	if event is InputEventMouseButton and event.pressed:
+	if event is InputEventScreenTouch and event.pressed:
+		_finish_splash()
+	elif event is InputEventMouseButton and event.pressed:
 		_finish_splash()
 	elif event is InputEventKey and event.pressed:
 		_finish_splash()
@@ -46,7 +50,6 @@ func _process(delta: float) -> void:
 	_elapsed += delta
 	var frac := clampf(_elapsed / _duration, 0.0, 1.0)
 	progress_bar.value = frac * 100.0
-	logo.scale = Vector2.ONE * (1.0 + sin(_elapsed * 3.2) * 0.025)
 
 	var step := mini(STEPS.size() - 1, int(frac * STEPS.size()))
 	if step != _last_step:

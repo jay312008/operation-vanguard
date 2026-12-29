@@ -12,12 +12,14 @@ const ALLY_SCENE: PackedScene = preload("res://scenes/enemies/squad_ally.tscn")
 
 
 func _ready() -> void:
-	_build_enterable_tactical_house(enterable_building_pos)
+	_build_enterable_tactical_house(Vector3(-12.0, 0.0, 12.0))
+	_build_enterable_tactical_house(Vector3(14.0, 0.0, -6.0))
 	_spawn_squad_partner()
 	AudioManager.play_music("combat_action", -9.0)
 
 	var props_root := get_node_or_null(props_root_path)
 	if props_root:
+		_ground_world_props(props_root)
 		var count := _add_static_colliders_recursive(props_root)
 		set_meta("world_prop_colliders", count)
 	else:
@@ -28,6 +30,36 @@ func _ready() -> void:
 
 	if bake_navmesh_at_runtime and DisplayServer.get_name() != "headless":
 		_bake_navmesh.call_deferred()
+
+
+func _ground_world_props(props_root: Node) -> void:
+	# Snap every static building/prop cleanly onto y = 0.0 so nothing ever floats in mid-air
+	for child in props_root.get_children():
+		if not (child is Node3D):
+			continue
+		if child is ExplosiveBarrel or child is PickupItem or child is ObjectiveTarget:
+			continue
+		var n3 := child as Node3D
+		var min_y := _compute_lowest_world_y(n3)
+		if min_y < INF and absf(min_y) > 0.05 and absf(min_y) < 12.0:
+			n3.global_position.y -= min_y
+
+
+func _compute_lowest_world_y(node: Node) -> float:
+	var lowest := INF
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		if mi.mesh != null:
+			var aabb := mi.mesh.get_aabb()
+			for i in range(8):
+				var corner := mi.global_transform * aabb.get_endpoint(i)
+				if corner.y < lowest:
+					lowest = corner.y
+	for c in node.get_children():
+		var sub := _compute_lowest_world_y(c)
+		if sub < lowest:
+			lowest = sub
+	return lowest
 
 
 func _spawn_squad_partner() -> void:

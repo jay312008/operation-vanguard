@@ -166,43 +166,46 @@ func _refresh_touch_visibility() -> void:
 			_touch_root.visible = DisplayServer.is_touchscreen_available()
 
 
+var _mobile_interact_btn: Button = null
+
+
 func _build_touch_controls() -> void:
-	# Always-visible compact top-right camera & squad utility bar (works on both mobile & desktop!)
+	# Always-visible top-right tactical utility bar (thumb-sized 54px circles with real game-icons SVGs)
 	var top_bar := HBoxContainer.new()
 	top_bar.name = "TacticalActionBar"
 	top_bar.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	top_bar.offset_left = -312
-	top_bar.offset_top = 18
-	top_bar.offset_right = -18
-	top_bar.offset_bottom = 68
-	top_bar.add_theme_constant_override("separation", 10)
+	top_bar.offset_left = -356
+	top_bar.offset_top = 16
+	top_bar.offset_right = -16
+	top_bar.offset_bottom = 72
+	top_bar.add_theme_constant_override("separation", 12)
 	add_child(top_bar)
 
-	_make_circle_btn(top_bar, "CAM", "res://assets/ui/icons/cam.png", Vector2.ZERO, 46, Color(0.08, 0.15, 0.22, 0.78), func(down: bool) -> void:
+	_make_circle_btn(top_bar, "1P/3P CAM", "res://assets/ui/icons/cam.svg", Vector2.ZERO, 54, Color(0.08, 0.15, 0.22, 0.82), func(down: bool) -> void:
 		if down and _player_ref and _player_ref.has_method("toggle_camera_mode"):
 			_player_ref.toggle_camera_mode()
 	, true)
-	_make_circle_btn(top_bar, "KNIFE", "res://assets/ui/icons/knife.png", Vector2.ZERO, 46, Color(0.16, 0.14, 0.10, 0.78), func(down: bool) -> void:
+	_make_circle_btn(top_bar, "KNIFE", "res://assets/ui/icons/knife.svg", Vector2.ZERO, 54, Color(0.18, 0.14, 0.08, 0.82), func(down: bool) -> void:
 		if down:
 			Input.action_press("melee")
 		else:
 			Input.action_release("melee")
 	, true)
-	_make_circle_btn(top_bar, "MOVE", "res://assets/ui/icons/move_cmd.png", Vector2.ZERO, 46, Color(0.10, 0.22, 0.16, 0.78), func(down: bool) -> void:
+	_make_circle_btn(top_bar, "SQUAD MOVE", "res://assets/ui/icons/move_cmd.svg", Vector2.ZERO, 54, Color(0.09, 0.22, 0.16, 0.82), func(down: bool) -> void:
 		if down and _player_ref and _player_ref.has_method("issue_squad_command"):
 			_player_ref.issue_squad_command("move")
 	, true)
-	_make_circle_btn(top_bar, "MEDIC", "res://assets/ui/icons/medic.png", Vector2.ZERO, 46, Color(0.32, 0.10, 0.10, 0.82), func(down: bool) -> void:
+	_make_circle_btn(top_bar, "MEDIC", "res://assets/ui/icons/medic.svg", Vector2.ZERO, 54, Color(0.36, 0.10, 0.10, 0.86), func(down: bool) -> void:
 		if down and _player_ref and _player_ref.has_method("issue_squad_command"):
 			_player_ref.issue_squad_command("medic")
 	, true)
-	_make_circle_btn(top_bar, "NVG", "res://assets/ui/icons/nvg.png", Vector2.ZERO, 46, Color(0.08, 0.20, 0.12, 0.78), func(down: bool) -> void:
+	_make_circle_btn(top_bar, "NVG", "res://assets/ui/icons/nvg.svg", Vector2.ZERO, 54, Color(0.08, 0.22, 0.12, 0.82), func(down: bool) -> void:
 		if down and _player_ref and _player_ref.has_method("toggle_nvg"):
 			_player_ref.toggle_nvg()
 	, true)
 
 	# Shift killfeed cleanly below the top-right utility bar
-	killfeed_box.offset_top = 78
+	killfeed_box.offset_top = 82
 
 	_touch_root = Control.new()
 	_touch_root.name = "TouchControls"
@@ -210,13 +213,13 @@ func _build_touch_controls() -> void:
 	_touch_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_touch_root)
 
-	# Bottom-Left: Frosted-glass circular analog Virtual Joystick + single SPRINT button above it (exact reference layout)
+	# Bottom-Left: Large thumb-sized Virtual Joystick (180x180) + SPRINT button above it
 	var joy := VirtualJoystick.new()
 	joy.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	joy.offset_left = 36
-	joy.offset_top = -252
-	joy.offset_right = 192
-	joy.offset_bottom = -96
+	joy.offset_left = 34
+	joy.offset_top = -270
+	joy.offset_right = 214
+	joy.offset_bottom = -90
 	joy.axis_changed.connect(func(v: Vector2) -> void:
 		if _player_ref and _player_ref.get("touch_move_vec") != null:
 			_player_ref.set("touch_move_vec", v)
@@ -225,84 +228,110 @@ func _build_touch_controls() -> void:
 
 	var sprint_holder := Control.new()
 	sprint_holder.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	sprint_holder.offset_left = 86
-	sprint_holder.offset_top = -320
-	sprint_holder.offset_right = 144
-	sprint_holder.offset_bottom = -262
+	sprint_holder.offset_left = 90
+	sprint_holder.offset_top = -352
+	sprint_holder.offset_right = 158
+	sprint_holder.offset_bottom = -284
 	_touch_root.add_child(sprint_holder)
-	_make_circle_btn(sprint_holder, "SPRINT", "res://assets/ui/icons/sprint.png", Vector2.ZERO, 56, Color(0.08, 0.14, 0.18, 0.64), func(down: bool) -> void:
+	_make_circle_btn(sprint_holder, "SPRINT", "res://assets/ui/icons/sprint.svg", Vector2.ZERO, 68, Color(0.08, 0.14, 0.18, 0.72), func(down: bool) -> void:
 		if down:
 			Input.action_press("sprint")
 		else:
 			Input.action_release("sprint")
 	)
 
-	# Bottom-Right: Clean ergonomic arc matching reference screenshots (FIRE center-right, AIM top, RELOAD upper-left, CROUCH lower-left, JUMP right, FRAG lower-right)
+	# Bottom-Right: Thumb-sized ergonomic CoD Mobile arc (FIRE 112px, AIM 76px, RELOAD 70px, JUMP 72px, CROUCH 70px, FRAG 68px)
 	var acts := Control.new()
 	acts.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	acts.offset_left = -316
-	acts.offset_top = -310
-	acts.offset_right = -18
-	acts.offset_bottom = -92
+	acts.offset_left = -380
+	acts.offset_top = -360
+	acts.offset_right = -16
+	acts.offset_bottom = -82
 	_touch_root.add_child(acts)
 
-	_make_circle_btn(acts, "FIRE", "res://assets/ui/icons/fire.png", Vector2(126, 94), 92, Color(0.14, 0.22, 0.28, 0.76), func(down: bool) -> void:
-		if down:
-			Input.action_press("fire")
-		else:
-			Input.action_release("fire")
+	_make_circle_btn(acts, "FIRE", "res://assets/ui/icons/fire.svg", Vector2(142, 118), 112, Color(0.55, 0.24, 0.08, 0.84), func(down: bool) -> void:
+		if _player_ref:
+			var wc := _player_ref.find_child("WeaponController", true, false)
+			if wc:
+				wc.set("touch_fire_held", down)
 	)
-	_make_circle_btn(acts, "AIM", "res://assets/ui/icons/aim.png", Vector2(168, 8), 66, Color(0.08, 0.14, 0.18, 0.66), func(down: bool) -> void:
+	_make_circle_btn(acts, "AIM", "res://assets/ui/icons/aim.svg", Vector2(198, 22), 76, Color(0.08, 0.16, 0.22, 0.76), func(down: bool) -> void:
 		if down:
 			Input.action_press("aim")
 		else:
 			Input.action_release("aim")
 	)
-	_make_circle_btn(acts, "RELOAD", "res://assets/ui/icons/reload.png", Vector2(68, 36), 60, Color(0.08, 0.14, 0.18, 0.66), func(down: bool) -> void:
+	_make_circle_btn(acts, "RELOAD", "res://assets/ui/icons/reload.svg", Vector2(88, 38), 70, Color(0.08, 0.15, 0.20, 0.74), func(down: bool) -> void:
 		if down:
 			Input.action_press("reload")
 		else:
 			Input.action_release("reload")
 	)
-	_make_circle_btn(acts, "JUMP", "res://assets/ui/icons/jump.png", Vector2(230, 86), 60, Color(0.08, 0.14, 0.18, 0.66), func(down: bool) -> void:
+	_make_circle_btn(acts, "JUMP", "res://assets/ui/icons/jump.svg", Vector2(276, 102), 72, Color(0.08, 0.15, 0.20, 0.74), func(down: bool) -> void:
 		if down:
 			Input.action_press("jump")
 		else:
 			Input.action_release("jump")
 	)
-	_make_circle_btn(acts, "CROUCH", "res://assets/ui/icons/crouch.png", Vector2(46, 122), 60, Color(0.08, 0.14, 0.18, 0.66), func(down: bool) -> void:
+	_make_circle_btn(acts, "CROUCH", "res://assets/ui/icons/crouch.svg", Vector2(46, 142), 70, Color(0.08, 0.15, 0.20, 0.74), func(down: bool) -> void:
 		if down and _player_ref and _player_ref.get("touch_crouch_toggle") != null:
 			_player_ref.set("touch_crouch_toggle", not bool(_player_ref.get("touch_crouch_toggle")))
 	)
-	_make_circle_btn(acts, "FRAG", "res://assets/ui/icons/frag.png", Vector2(228, 158), 58, Color(0.12, 0.20, 0.16, 0.70), func(down: bool) -> void:
+	_make_circle_btn(acts, "FRAG", "res://assets/ui/icons/frag.svg", Vector2(272, 190), 68, Color(0.14, 0.24, 0.16, 0.78), func(down: bool) -> void:
 		if down:
 			Input.action_press("grenade")
 		else:
 			Input.action_release("grenade")
 	)
-	_make_circle_btn(acts, "USE", "res://assets/ui/icons/use.png", Vector2(126, 12), 54, Color(0.14, 0.34, 0.20, 0.78), func(down: bool) -> void:
-		if down:
-			Input.action_press("interact")
-		else:
-			Input.action_release("interact")
-	)
 
-	# Bottom-Center Weapon Switcher pills (tappable on mobile + clickable on desktop)
+	# Large contextual HOLD TO INTERACT / HACK button (appears automatically when near an objective!)
+	_mobile_interact_btn = Button.new()
+	_mobile_interact_btn.name = "MobileInteractBtn"
+	_mobile_interact_btn.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_mobile_interact_btn.offset_left = -135
+	_mobile_interact_btn.offset_top = -172
+	_mobile_interact_btn.offset_right = 135
+	_mobile_interact_btn.offset_bottom = -110
+	_mobile_interact_btn.focus_mode = Control.FOCUS_NONE
+	_mobile_interact_btn.text = "HOLD TO INTERACT"
+	_mobile_interact_btn.add_theme_font_size_override("font_size", 17)
+	if ResourceLoader.exists("res://assets/ui/icons/use.svg"):
+		_mobile_interact_btn.icon = load("res://assets/ui/icons/use.svg") as Texture2D
+		_mobile_interact_btn.expand_icon = true
+	var ib_style := StyleBoxFlat.new()
+	ib_style.bg_color = Color(0.12, 0.44, 0.22, 0.92)
+	ib_style.border_color = Color(0.75, 1.0, 0.80, 0.95)
+	ib_style.border_width_left = 2
+	ib_style.border_width_top = 2
+	ib_style.border_width_right = 2
+	ib_style.border_width_bottom = 2
+	ib_style.corner_radius_top_left = 28
+	ib_style.corner_radius_top_right = 28
+	ib_style.corner_radius_bottom_right = 28
+	ib_style.corner_radius_bottom_left = 28
+	_mobile_interact_btn.add_theme_stylebox_override("normal", ib_style)
+	_mobile_interact_btn.add_theme_stylebox_override("hover", ib_style)
+	_mobile_interact_btn.button_down.connect(func() -> void: Input.action_press("interact"))
+	_mobile_interact_btn.button_up.connect(func() -> void: Input.action_release("interact"))
+	_mobile_interact_btn.visible = false
+	_touch_root.add_child(_mobile_interact_btn)
+
+	# Bottom-Center Weapon Switcher pills (large thumb-friendly tabs)
 	var wbar := HBoxContainer.new()
 	wbar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	wbar.offset_left = -168
-	wbar.offset_top = -46
-	wbar.offset_right = 168
+	wbar.offset_left = -204
+	wbar.offset_top = -54
+	wbar.offset_right = 204
 	wbar.offset_bottom = -12
 	wbar.alignment = BoxContainer.ALIGNMENT_CENTER
-	wbar.add_theme_constant_override("separation", 8)
+	wbar.add_theme_constant_override("separation", 10)
 	_touch_root.add_child(wbar)
 	for pair in [[0, "M4A1"], [1, "M9"], [2, "M870"], [3, "KNIFE"]]:
 		var wb := Button.new()
 		wb.text = str(pair[1])
-		wb.custom_minimum_size = Vector2(74, 32)
+		wb.custom_minimum_size = Vector2(92, 40)
 		wb.focus_mode = Control.FOCUS_NONE
-		wb.add_theme_font_size_override("font_size", 12)
+		wb.add_theme_font_size_override("font_size", 14)
 		var slot: int = int(pair[0])
 		wb.pressed.connect(func() -> void:
 			if _player_ref:
@@ -499,8 +528,18 @@ func _on_reloading_changed(is_rel: bool, duration: float) -> void:
 	_reload_dur = maxf(0.1, duration)
 
 
+func _strip_desktop_keys(raw: String) -> String:
+	var s := raw
+	s = s.replace("[HOLD E] ", "").replace("[HOLD E]", "")
+	s = s.replace("Hold [E] at ", "Approach & Hold at ")
+	s = s.replace("Hold [E] ", "Hold to ")
+	s = s.replace("[E] ", "").replace("[E]", "")
+	return s.strip_edges()
+
+
 func _on_grenades_changed(count: int) -> void:
-	frag_label.text = "FRAG [G]: %d" % count
+	var touch_on := _touch_root != null and _touch_root.visible
+	frag_label.text = ("FRAG: %d" % count) if touch_on else ("FRAG [G]: %d" % count)
 
 
 func _on_spread_changed(spread_px: float, ads: bool) -> void:
@@ -537,8 +576,9 @@ func _on_enemy_killed(enemy_name: String, is_headshot: bool, _pos: Vector3) -> v
 
 
 func _on_objective_updated(title: String, subtitle: String, progress_text: String, world_target: Vector3, has_target: bool) -> void:
+	var touch_on := _touch_root != null and _touch_root.visible
 	obj_title.text = title
-	obj_sub.text = subtitle
+	obj_sub.text = _strip_desktop_keys(subtitle) if touch_on else subtitle
 	obj_progress.text = progress_text
 	_world_target = world_target
 	_has_target = has_target
@@ -553,10 +593,16 @@ func _on_radio_message(callsign: String, text: String, duration: float) -> void:
 
 
 func _on_interact_changed(is_vis: bool, text: String, progress: float) -> void:
+	var touch_on := _touch_root != null and _touch_root.visible
+	var clean_txt := _strip_desktop_keys(text)
 	interact_box.visible = is_vis
-	interact_label.text = text
+	interact_label.text = ("HOLD: " + clean_txt) if touch_on else text
 	interact_bar.visible = progress > 0.0
 	interact_bar.value = clampf(progress, 0.0, 1.0) * 100.0
+	if _mobile_interact_btn:
+		_mobile_interact_btn.visible = is_vis and touch_on
+		if is_vis:
+			_mobile_interact_btn.text = "HOLD • " + clean_txt
 
 
 func _on_extraction_timer(active: bool, seconds_left: float) -> void:
@@ -567,8 +613,10 @@ func _on_extraction_timer(active: bool, seconds_left: float) -> void:
 
 
 func _on_nvg_toggled(enabled: bool) -> void:
+	var touch_on := _touch_root != null and _touch_root.visible
 	nvg_overlay.visible = enabled
-	nvg_badge.text = "NVG [N]: ON" if enabled else "NVG [N]: OFF"
+	var prefix := "NVG: " if touch_on else "NVG [N]: "
+	nvg_badge.text = prefix + ("ON" if enabled else "OFF")
 	nvg_badge.add_theme_color_override("font_color", Color(0.35, 1.0, 0.45) if enabled else Color(0.65, 0.72, 0.78))
 
 

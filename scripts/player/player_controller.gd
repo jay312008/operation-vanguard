@@ -216,9 +216,12 @@ func _physics_process(delta: float) -> void:
 
 func _process_downed(delta: float) -> void:
 	_bleedout_timer -= delta
-	head.position.y = lerpf(head.position.y, 0.52, clampf(delta * 8.0, 0.0, 1.0))
+	head.position.y = lerpf(head.position.y, 0.56, clampf(delta * 8.0, 0.0, 1.0))
 	if third_person_body:
-		third_person_body.scale.y = lerpf(third_person_body.scale.y, 0.45, clampf(delta * 8.0, 0.0, 1.0))
+		third_person_body.scale = Vector3.ONE
+		third_person_body.position.y = lerpf(third_person_body.position.y, 0.24, clampf(delta * 8.0, 0.0, 1.0))
+	if soldier_model:
+		soldier_model.rotation_degrees.x = lerpf(soldier_model.rotation_degrees.x, -72.0, clampf(delta * 8.0, 0.0, 1.0))
 	# Very slow crawl while downed
 	var kb_vec := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var input_vec := kb_vec if kb_vec.length_squared() > 0.01 else touch_move_vec
@@ -240,7 +243,10 @@ func complete_revive(restored_hp: float = 70.0) -> void:
 	health = clampf(restored_hp, 25.0, max_health)
 	_regen_cooldown = 2.0
 	if third_person_body:
-		third_person_body.scale.y = 1.0
+		third_person_body.scale = Vector3.ONE
+		third_person_body.position.y = 0.0
+	if soldier_model:
+		soldier_model.rotation_degrees.x = 0.0
 	EventBus.player_health_changed.emit(health, max_health)
 	EventBus.player_revived.emit()
 
@@ -389,8 +395,12 @@ func _update_third_person_visuals(delta: float) -> void:
 		var target_len := 1.45 if is_ads else 2.65
 		spring_arm.spring_length = lerpf(spring_arm.spring_length, target_len, clampf(delta * 10.0, 0.0, 1.0))
 	if third_person_body:
-		var target_sy := 0.72 if is_crouching else 1.0
-		third_person_body.scale.y = lerpf(third_person_body.scale.y, target_sy, clampf(delta * 10.0, 0.0, 1.0))
+		third_person_body.scale = Vector3.ONE
+		var target_y := -0.20 if is_crouching else 0.0
+		third_person_body.position.y = lerpf(third_person_body.position.y, target_y, clampf(delta * 10.0, 0.0, 1.0))
+	if soldier_model:
+		var target_lean := 14.0 if is_crouching else 0.0
+		soldier_model.rotation_degrees.x = lerpf(soldier_model.rotation_degrees.x, target_lean, clampf(delta * 10.0, 0.0, 1.0))
 	if _body_fire_timer > 0.0:
 		_body_fire_timer -= delta
 	elif _body_ap:

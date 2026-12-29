@@ -25,6 +25,8 @@ var ammo_state: Dictionary = {}  # weapon_id -> {mag: int, reserve: int}
 var grenade_count: int = 3
 var is_ads: bool = false
 var is_reloading: bool = false
+var touch_fire_held: bool = false
+var auto_fire_enabled: bool = true
 var _fire_timer: float = 0.0
 var _reload_timer: float = 0.0
 var _melee_timer: float = 0.0
@@ -90,10 +92,10 @@ func _setup_fp_arms() -> void:
 	_fp_arms = ps.instantiate() as Node3D
 	if not _fp_arms:
 		return
-	# Position gloved tactical arms cleanly around the weapon grip in 1st-person
-	_fp_arms.position = Vector3(-0.08, -0.06, 0.24)
+	# Factory-aligned with Rifle_01.fbx and Pistol_01.fbx from the same rig pack
+	_fp_arms.position = Vector3.ZERO
 	_fp_arms.rotation_degrees = Vector3(0.0, 90.0, 0.0)
-	_fp_arms.scale = Vector3.ONE * 0.92
+	_fp_arms.scale = Vector3.ONE
 	_ensure_albedo(_fp_arms, "res://assets/weapons/arms/FPS_Arms_Albedo.png")
 	model_pivot.add_child(_fp_arms)
 	_fp_arms_ap = _find_anim_player(_fp_arms)
@@ -122,38 +124,20 @@ func _setup_fp_arms() -> void:
 
 
 func _build_knife_viewmodel() -> Node3D:
+	const KNIFE_FBX := "res://assets/weapons/knife/Knife.fbx"
+	if ResourceLoader.exists(KNIFE_FBX):
+		var ps := load(KNIFE_FBX) as PackedScene
+		if ps:
+			var inst := ps.instantiate() as Node3D
+			if inst:
+				inst.name = "CombatKnifeVisual"
+				inst.position = Vector3(0.02, -0.02, -0.10)
+				inst.rotation_degrees = Vector3(14.0, -78.0, 18.0)
+				inst.scale = Vector3.ONE * 0.032
+				_ensure_albedo(inst, "res://assets/weapons/knife/Knife_Diffuse.png")
+				return inst
 	var root := Node3D.new()
 	root.name = "CombatKnifeVisual"
-	var handle := MeshInstance3D.new()
-	var hm := BoxMesh.new()
-	hm.size = Vector3(0.032, 0.036, 0.14)
-	handle.mesh = hm
-	var hmat := StandardMaterial3D.new()
-	hmat.albedo_color = Color(0.14, 0.15, 0.16)
-	hmat.roughness = 0.85
-	handle.material_override = hmat
-	root.add_child(handle)
-
-	var guard := MeshInstance3D.new()
-	var gm := BoxMesh.new()
-	gm.size = Vector3(0.075, 0.042, 0.018)
-	guard.mesh = gm
-	guard.position = Vector3(0, 0, -0.075)
-	guard.material_override = hmat
-	root.add_child(guard)
-
-	var blade := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(0.014, 0.044, 0.24)
-	blade.mesh = bm
-	blade.position = Vector3(0, 0.004, -0.20)
-	var bmat := StandardMaterial3D.new()
-	bmat.albedo_color = Color(0.76, 0.80, 0.86)
-	bmat.metallic = 0.92
-	bmat.roughness = 0.24
-	blade.material_override = bmat
-	root.add_child(blade)
-	root.rotation_degrees = Vector3(12.0, -18.0, 22.0)
 	return root
 
 
@@ -174,13 +158,13 @@ func _preload_weapon_model(wd: WeaponData) -> void:
 		return
 	inst.visible = false
 
-	# Align verified weapon forward axis (+X -> -Z in Godot)
+	# Align verified weapon forward axis (+X -> -Z in Godot) matching FP_Arms.fbx scale 1.0
 	if wd.weapon_id == "m4a1":
 		inst.rotation_degrees = Vector3(0.0, 90.0, 0.0)
-		inst.scale = Vector3.ONE * 1.0
+		inst.scale = Vector3.ONE
 	elif wd.weapon_id == "m9":
 		inst.rotation_degrees = Vector3(0.0, 90.0, 0.0)
-		inst.scale = Vector3.ONE * 1.15
+		inst.scale = Vector3.ONE
 	elif wd.weapon_id == "m870":
 		inst.rotation_degrees = Vector3(0.0, 90.0, 0.0)
 		inst.scale = Vector3.ONE * 0.17
@@ -371,9 +355,48 @@ func _handle_weapon_input() -> void:
 		perform_melee()
 
 	if not is_reloading and _fire_timer <= 0.0:
-		var wants_fire := Input.is_action_pressed("fire") if current_weapon.is_automatic else Input.is_action_just_pressed("fire")
+		var touch_on := _is_touch_active()
+		var wants_fire := false
+		if touch_on:
+			# Never fire from emulated mouse clicks during screen drags!
+			if touch_fire_held:
+				wants_fire = true
+			elif auto_fire_enabled and current_weapon.weapon_id != "knife" and _is_crosshair_on_enemy():
+				wants_fire = true
+		else:
+			wants_fire = Input.is_action_pressed("fire") if current_weapon.is_automatic else Input.is_action_just_pressed("fire")
 		if wants_fire:
 			try_fire()
+
+
+func _is_touch_active() -> bool:
+	if SettingsManager.touch_controls_mode == 1:
+		return true
+	if SettingsManager.touch_controls_mode == 2:
+		return false
+	return DisplayServer.is_touchscreen_available()
+
+
+func _is_crosshair_on_enemy() -> bool:
+	if not is_inside_tree() or not current_weapon:
+		return false
+	var active_cam := get_viewport().get_camera_3d()
+	if not active_cam:
+		return false
+	var origin := active_cam.global_position
+	var fwd := -active_cam.global_transform.basis.z
+	var end_pos := origin + fwd * minf(current_weapon.shot_range, 75.0)
+	var space := get_world_3d().direct_space_state
+	var q := PhysicsRayQueryParameters3D.create(origin, end_pos, CollisionLayers.HITSCAN_MASK)
+	q.collide_with_areas = true
+	q.collide_with_bodies = true
+	if _player_ref:
+		q.exclude = [_player_ref.get_rid()]
+	var hit := space.intersect_ray(q)
+	if hit.is_empty():
+		return false
+	var col = hit.get("collider")
+	return col is EnemyHitbox or (col is Node and (col as Node).is_in_group("enemies"))
 
 
 func _update_viewmodel_pose(delta: float) -> void:
@@ -602,9 +625,15 @@ func throw_grenade() -> void:
 	var g := frag_scene.instantiate() as RigidBody3D
 	var world_root := get_tree().current_scene if get_tree().current_scene else get_parent()
 	world_root.add_child(g)
-	var fwd := -global_transform.basis.z
-	g.global_position = global_position + fwd * 0.75 + Vector3.UP * 0.1
-	g.linear_velocity = fwd * 17.5 + Vector3.UP * 5.2
+	if _player_ref:
+		g.add_collision_exception_with(_player_ref)
+	var active_cam := get_viewport().get_camera_3d()
+	var origin := active_cam.global_position if active_cam else (global_position + Vector3.UP * 0.2)
+	var fwd := -active_cam.global_transform.basis.z if active_cam else -global_transform.basis.z
+	var right := active_cam.global_transform.basis.x if active_cam else global_transform.basis.x
+	g.global_position = origin + fwd * 1.05 + right * 0.12
+	g.linear_velocity = fwd * 18.5 + Vector3.UP * 5.8
+	g.angular_velocity = right * 9.0 + Vector3.UP * 3.5
 
 
 func perform_melee() -> void:
