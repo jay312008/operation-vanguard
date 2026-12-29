@@ -154,6 +154,13 @@ func _build_radar_minimap() -> void:
 		obj_panel.position = Vector2(20, 174)
 
 
+var _top_bar: HBoxContainer = null
+var _joy_node: Control = null
+var _sprint_holder: Control = null
+var _acts_cluster: Control = null
+var _weapon_bar: HBoxContainer = null
+
+
 func _refresh_touch_visibility() -> void:
 	if not _touch_root:
 		return
@@ -164,6 +171,26 @@ func _refresh_touch_visibility() -> void:
 			_touch_root.visible = false
 		_:
 			_touch_root.visible = DisplayServer.is_touchscreen_available()
+	_apply_hud_scale()
+
+
+func _apply_hud_scale() -> void:
+	var s := clampf(SettingsManager.hud_button_scale, 0.75, 1.65)
+	if _top_bar:
+		_top_bar.pivot_offset = Vector2(_top_bar.size.x, 0.0)
+		_top_bar.scale = Vector2.ONE * clampf(s, 0.85, 1.35)
+	if _joy_node:
+		_joy_node.pivot_offset = Vector2(0.0, _joy_node.size.y)
+		_joy_node.scale = Vector2.ONE * clampf(s, 0.8, 1.45)
+	if _sprint_holder:
+		_sprint_holder.pivot_offset = Vector2(0.0, _sprint_holder.size.y)
+		_sprint_holder.scale = Vector2.ONE * clampf(s, 0.8, 1.45)
+	if _acts_cluster:
+		_acts_cluster.pivot_offset = _acts_cluster.size
+		_acts_cluster.scale = Vector2.ONE * clampf(s, 0.8, 1.45)
+	if _weapon_bar:
+		_weapon_bar.pivot_offset = Vector2(_weapon_bar.size.x * 0.5, _weapon_bar.size.y)
+		_weapon_bar.scale = Vector2.ONE * clampf(s, 0.85, 1.35)
 
 
 var _mobile_interact_btn: Button = null
@@ -172,6 +199,7 @@ var _mobile_interact_btn: Button = null
 func _build_touch_controls() -> void:
 	# Always-visible top-right tactical utility bar (thumb-sized 54px circles with real game-icons SVGs)
 	var top_bar := HBoxContainer.new()
+	_top_bar = top_bar
 	top_bar.name = "TacticalActionBar"
 	top_bar.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	top_bar.offset_left = -356
@@ -215,6 +243,7 @@ func _build_touch_controls() -> void:
 
 	# Bottom-Left: Large thumb-sized Virtual Joystick (180x180) + SPRINT button above it
 	var joy := VirtualJoystick.new()
+	_joy_node = joy
 	joy.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	joy.offset_left = 34
 	joy.offset_top = -270
@@ -227,6 +256,7 @@ func _build_touch_controls() -> void:
 	_touch_root.add_child(joy)
 
 	var sprint_holder := Control.new()
+	_sprint_holder = sprint_holder
 	sprint_holder.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	sprint_holder.offset_left = 90
 	sprint_holder.offset_top = -352
@@ -242,6 +272,7 @@ func _build_touch_controls() -> void:
 
 	# Bottom-Right: Thumb-sized ergonomic CoD Mobile arc (FIRE 112px, AIM 76px, RELOAD 70px, JUMP 72px, CROUCH 70px, FRAG 68px)
 	var acts := Control.new()
+	_acts_cluster = acts
 	acts.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	acts.offset_left = -380
 	acts.offset_top = -360

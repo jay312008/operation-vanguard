@@ -39,6 +39,7 @@ func _ready() -> void:
 	_populate_difficulty()
 	_populate_touch_modes()
 	_populate_mission_cards()
+	_build_hud_size_customizer()
 	_sync_settings_ui()
 	_bind_hover_sfx(self)
 
@@ -139,6 +140,98 @@ func _ready() -> void:
 	)
 	touch_option.item_selected.connect(func(idx: int) -> void:
 		SettingsManager.touch_controls_mode = idx
+		SettingsManager.settings_changed.emit()
+	)
+
+
+func _build_hud_size_customizer() -> void:
+	var row_parent := touch_option.get_parent()
+	var host := row_parent.get_parent() if row_parent else null
+	if not host:
+		return
+	var wrap := VBoxContainer.new()
+	wrap.add_theme_constant_override("separation", 6)
+
+	var title_row := HBoxContainer.new()
+	var lbl := Label.new()
+	lbl.text = "HUD BUTTON SIZE (LIVE PREVIEW)"
+	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lbl.add_theme_font_size_override("font_size", 14)
+	var pct_lbl := Label.new()
+	pct_lbl.text = "%d%%" % int(round(SettingsManager.hud_button_scale * 100.0))
+	pct_lbl.add_theme_color_override("font_color", Color(0.96, 0.76, 0.26))
+	pct_lbl.add_theme_font_size_override("font_size", 14)
+	title_row.add_child(lbl)
+	title_row.add_child(pct_lbl)
+	wrap.add_child(title_row)
+
+	var slider := HSlider.new()
+	slider.min_value = 0.75
+	slider.max_value = 1.65
+	slider.step = 0.05
+	slider.value = SettingsManager.hud_button_scale
+	slider.custom_minimum_size = Vector2(0, 26)
+	wrap.add_child(slider)
+
+	# Live preview box showing actual circular gameplay buttons scaling in real time!
+	var prev_box := PanelContainer.new()
+	prev_box.custom_minimum_size = Vector2(0, 118)
+	var prev_row := HBoxContainer.new()
+	prev_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	prev_row.add_theme_constant_override("separation", 18)
+	prev_box.add_child(prev_row)
+	wrap.add_child(prev_box)
+
+	host.add_child(wrap)
+	if host.get_child_count() >= 2:
+		host.move_child(wrap, host.get_child_count() - 2)
+
+	var preview_btns: Array = []
+	var specs := [
+		["res://assets/ui/icons/fire.svg", 64, Color(0.55, 0.24, 0.08, 0.88)],
+		["res://assets/ui/icons/aim.svg", 48, Color(0.08, 0.16, 0.22, 0.82)],
+		["res://assets/ui/icons/reload.svg", 44, Color(0.08, 0.15, 0.20, 0.82)],
+		["res://assets/ui/icons/jump.svg", 46, Color(0.08, 0.15, 0.20, 0.82)],
+	]
+	for sp in specs:
+		var b := Button.new()
+		b.disabled = true
+		b.expand_icon = true
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		if ResourceLoader.exists(str(sp[0])):
+			b.icon = load(str(sp[0])) as Texture2D
+		var base_d: int = int(sp[1])
+		var st := StyleBoxFlat.new()
+		st.bg_color = sp[2]
+		st.border_color = Color(0.82, 0.94, 0.98, 0.9)
+		st.border_width_left = 2
+		st.border_width_top = 2
+		st.border_width_right = 2
+		st.border_width_bottom = 2
+		st.content_margin_left = 8
+		st.content_margin_right = 8
+		st.content_margin_top = 8
+		st.content_margin_bottom = 8
+		b.add_theme_stylebox_override("disabled", st)
+		prev_row.add_child(b)
+		preview_btns.append([b, base_d, st])
+
+	var apply_preview := func(sc: float) -> void:
+		pct_lbl.text = "%d%%" % int(round(sc * 100.0))
+		for entry in preview_btns:
+			var btn: Button = entry[0]
+			var d := int(round(float(entry[1]) * sc))
+			var st: StyleBoxFlat = entry[2]
+			btn.custom_minimum_size = Vector2(d, d)
+			st.corner_radius_top_left = d / 2
+			st.corner_radius_top_right = d / 2
+			st.corner_radius_bottom_right = d / 2
+			st.corner_radius_bottom_left = d / 2
+
+	apply_preview.call(SettingsManager.hud_button_scale)
+	slider.value_changed.connect(func(v: float) -> void:
+		SettingsManager.hud_button_scale = v
+		apply_preview.call(v)
 		SettingsManager.settings_changed.emit()
 	)
 

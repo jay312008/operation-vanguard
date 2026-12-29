@@ -83,44 +83,9 @@ func _ready() -> void:
 
 
 func _setup_fp_arms() -> void:
-	const ARMS_PATH := "res://assets/weapons/arms/FP_Arms.fbx"
-	if not ResourceLoader.exists(ARMS_PATH):
-		return
-	var ps := load(ARMS_PATH) as PackedScene
-	if not ps:
-		return
-	_fp_arms = ps.instantiate() as Node3D
-	if not _fp_arms:
-		return
-	# Factory-aligned with Rifle_01.fbx and Pistol_01.fbx from the same rig pack
-	_fp_arms.position = Vector3.ZERO
-	_fp_arms.rotation_degrees = Vector3(0.0, 90.0, 0.0)
-	_fp_arms.scale = Vector3.ONE
-	_ensure_albedo(_fp_arms, "res://assets/weapons/arms/FPS_Arms_Albedo.png")
-	model_pivot.add_child(_fp_arms)
-	_fp_arms_ap = _find_anim_player(_fp_arms)
-	if not _fp_arms_ap:
-		_fp_arms_ap = AnimationPlayer.new()
-		_fp_arms_ap.name = "ArmsAnimPlayer"
-		_fp_arms.add_child(_fp_arms_ap)
-	var lib := AnimationLibrary.new()
-	var clips := {
-		"rifle_base": "res://assets/weapons/arms/animations/rifle_01/FP_Arms_Rifle_01_BasePose.fbx",
-		"rifle_fire": "res://assets/weapons/arms/animations/rifle_01/FP_Arms_Rifle_01_Fire.fbx",
-		"rifle_reload": "res://assets/weapons/arms/animations/rifle_01/FP_Arms_Rifle_01_Reload.fbx",
-		"rifle_draw": "res://assets/weapons/arms/animations/rifle_01/FP_Arms_Rifle_01_Draw.fbx",
-		"pistol_base": "res://assets/weapons/arms/animations/pistol_01/FP_Arms_Pistol_01_BasePose.fbx",
-		"pistol_fire": "res://assets/weapons/arms/animations/pistol_01/FP_Arms_Pistol_01_Fire.fbx",
-		"pistol_reload": "res://assets/weapons/arms/animations/pistol_01/FP_Arms_Pistol_01_Reload.fbx",
-		"pistol_draw": "res://assets/weapons/arms/animations/pistol_01/FP_Arms_Pistol_01_Draw.fbx",
-	}
-	for key in clips:
-		if ResourceLoader.exists(clips[key]):
-			var anim := _extract_first_anim(clips[key])
-			if anim:
-				lib.add_animation(key, anim)
-	if not lib.get_animation_list().is_empty():
-		_fp_arms_ap.add_animation_library("arms", lib)
+	# Clean tactical viewmodel framing (removed broken 5-track T-pose pale arm rig)
+	_fp_arms = null
+	_fp_arms_ap = null
 
 
 func _build_knife_viewmodel() -> Node3D:
@@ -131,9 +96,10 @@ func _build_knife_viewmodel() -> Node3D:
 			var inst := ps.instantiate() as Node3D
 			if inst:
 				inst.name = "CombatKnifeVisual"
-				inst.position = Vector3(0.02, -0.02, -0.10)
-				inst.rotation_degrees = Vector3(14.0, -78.0, 18.0)
-				inst.scale = Vector3.ONE * 0.032
+				# Knife.fbx is authored in millimeters (~0.0097m), so 32x = crisp 31cm tactical combat knife
+				inst.position = Vector3(0.05, -0.04, -0.18)
+				inst.rotation_degrees = Vector3(12.0, -58.0, 24.0)
+				inst.scale = Vector3.ONE * 32.0
 				_ensure_albedo(inst, "res://assets/weapons/knife/Knife_Diffuse.png")
 				return inst
 	var root := Node3D.new()

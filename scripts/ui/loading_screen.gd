@@ -1,8 +1,9 @@
 extends Control
-## Tactical mission loading screen with mission preview art, spinning reticle, and threaded loading.
+## AAA Tactical mission loading screen matching reference layout with live deployment percentage.
 
 @onready var preview_rect: TextureRect = %PreviewRect
 @onready var codename_label: Label = %CodenameLabel
+@onready var sub_label: Label = %SubLabel
 @onready var briefing_label: Label = %BriefingLabel
 @onready var tip_label: Label = %TipLabel
 @onready var load_bar: ProgressBar = %LoadBar
@@ -15,16 +16,16 @@ const THUMBS := {
 }
 
 const TIPS := [
-	"TIP: Press [F] anytime to switch between 3rd-Person Over-the-Shoulder and 1st-Person view.",
-	"TIP: Sprint [SHIFT] + Crouch [C] performs a fast tactical slide behind cover.",
-	"TIP: Press [SPACE] near waist-high cover or crates to vault and climb onto higher ground.",
+	"TIP: Tap the Camera icon anytime to switch between 1st-Person and 3rd-Person view.",
+	"TIP: Sprint and tap Crouch to perform a fast tactical slide behind cover.",
 	"TIP: Aim for the head for 2.5x critical headshot damage and instant eliminations.",
-	"TIP: Shoot red propane barrels or press [G] to toss Frag Grenades into enemy squads.",
-	"TIP: Press [N] during Night Ops to activate Night Vision Goggles.",
+	"TIP: Auto-Fire engages automatically on enemy lock, or hold FIRE for manual bursts.",
+	"TIP: Call MEDIC when downed — Sgt. Ghost will lay down cover fire and revive you.",
+	"TIP: Toggle Night Vision Goggles during Night Ops for clear dark-zone visibility.",
 ]
 
 var _target_scene: String = ""
-var _min_display: float = 1.05
+var _min_display: float = 1.15
 var _elapsed: float = 0.0
 var _progress: Array = []
 var _switched: bool = false
@@ -35,8 +36,10 @@ func _ready() -> void:
 	get_tree().paused = false
 	var mission := GameManager.get_current_mission()
 	if mission:
-		codename_label.text = "%s  //  %s" % [str(mission.get("codename")), str(mission.get("location"))]
-		briefing_label.text = str(mission.get("briefing"))
+		codename_label.text = str(mission.get("codename")).to_upper()
+		sub_label.text = "| %s // DEPLOYMENT READY" % str(mission.get("location")).to_upper()
+		var brief := str(mission.get("briefing")).replace("(N)", "").replace("[E]", "").replace("  ", " ")
+		briefing_label.text = brief
 		_target_scene = str(mission.get("scene_path"))
 		var mid := str(mission.get("mission_id"))
 		var tp: String = THUMBS.get(mid, "res://assets/ui/menu_bg.png")
@@ -52,11 +55,12 @@ func _process(delta: float) -> void:
 	if _switched or _target_scene.is_empty():
 		return
 	_elapsed += delta
-	spinner.rotation += delta * 4.5
 	var status := ResourceLoader.load_threaded_get_status(_target_scene, _progress)
 	var raw_p := float(_progress[0]) if not _progress.is_empty() else 0.0
 	var smooth_p := minf(raw_p, clampf(_elapsed / _min_display, 0.0, 1.0))
+	var pct := int(round(smooth_p * 100.0))
 	load_bar.value = smooth_p * 100.0
+	spinner.text = "DEPLOYING SQUAD... %d%%" % pct
 
 	if status == ResourceLoader.THREAD_LOAD_LOADED and _elapsed >= _min_display:
 		_switched = true

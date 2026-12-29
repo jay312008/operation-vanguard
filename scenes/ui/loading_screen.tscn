@@ -1,16 +1,40 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/loading_screen.gd" id="1_ls"]
-[ext_resource type="Texture2D" path="res://assets/ui/menu_bg.png" id="2_bg"]
+[ext_resource type="Texture2D" path="res://assets/ui/thumb_blackout.png" id="2_bg"]
+[ext_resource type="Texture2D" path="res://assets/ui/logo_circle.png" id="3_logo"]
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel"]
-bg_color = Color(0.05, 0.07, 0.1, 0.88)
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_card"]
+bg_color = Color(0.05, 0.07, 0.1, 0.84)
 border_width_left = 4
-border_color = Color(0.95, 0.72, 0.22, 1)
-content_margin_left = 22.0
-content_margin_top = 16.0
-content_margin_right = 22.0
-content_margin_bottom = 16.0
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.95, 0.72, 0.22, 0.92)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+content_margin_left = 20.0
+content_margin_top = 14.0
+content_margin_right = 20.0
+content_margin_bottom = 14.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_tip"]
+bg_color = Color(0.08, 0.10, 0.13, 0.88)
+border_width_left = 2
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.92, 0.68, 0.22, 0.65)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+content_margin_left = 14.0
+content_margin_top = 8.0
+content_margin_right = 14.0
+content_margin_bottom = 8.0
 
 [node name="LoadingScreen" type="Control"]
 layout_mode = 3
@@ -40,65 +64,123 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.03, 0.04, 0.07, 0.58)
+color = Color(0.03, 0.04, 0.06, 0.36)
 
-[node name="BottomPanel" type="PanelContainer" parent="."]
+[node name="TopHeader" type="HBoxContainer" parent="."]
 layout_mode = 1
-anchors_preset = 12
-anchor_top = 1.0
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = 48.0
-offset_top = -220.0
-offset_right = -48.0
-offset_bottom = -36.0
-grow_horizontal = 2
-grow_vertical = 0
-theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+offset_left = 42.0
+offset_top = 34.0
+offset_right = 760.0
+offset_bottom = 136.0
+theme_override_constants/separation = 18
 
-[node name="VBox" type="VBoxContainer" parent="BottomPanel"]
+[node name="Badge" type="TextureRect" parent="TopHeader"]
+custom_minimum_size = Vector2(96, 96)
+layout_mode = 2
+texture = ExtResource("3_logo")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Titles" type="VBoxContainer" parent="TopHeader"]
+layout_mode = 2
+size_flags_horizontal = 3
+alignment = 1
+theme_override_constants/separation = 2
+
+[node name="Kicker" type="Label" parent="TopHeader/Titles"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.76, 0.82, 0.88, 0.88)
+theme_override_font_size = 13
+text = "TACTICAL ACTION // DEPLOYMENT"
+
+[node name="CodenameLabel" type="Label" parent="TopHeader/Titles"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.96, 0.97, 0.99, 1)
+theme_override_font_size = 38
+text = "OP BLACKOUT"
+
+[node name="SubLabel" type="Label" parent="TopHeader/Titles"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.96, 0.76, 0.26, 1)
+theme_override_font_size = 16
+text = "| NIGHT CITADEL // ACTIVE SECTOR"
+
+[node name="ObjectivesCard" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 44.0
+offset_top = -315.0
+offset_right = 560.0
+offset_bottom = -148.0
+grow_vertical = 0
+theme_override_styles/panel = SubResource("StyleBoxFlat_card")
+
+[node name="VBox" type="VBoxContainer" parent="ObjectivesCard"]
 layout_mode = 2
 theme_override_constants/separation = 10
 
-[node name="TopRow" type="HBoxContainer" parent="BottomPanel/VBox"]
+[node name="ObjHeader" type="Label" parent="ObjectivesCard/VBox"]
 layout_mode = 2
-
-[node name="CodenameLabel" type="Label" parent="BottomPanel/VBox/TopRow"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 3
 theme_override_colors/font_color = Color(0.96, 0.76, 0.26, 1)
-theme_override_font_size = 24
-text = "OP DAYBREAK // URBAN OUTPOST"
-
-[node name="SpinnerLabel" type="Label" parent="BottomPanel/VBox/TopRow"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(36, 36)
-layout_mode = 2
-pivot_offset = Vector2(18, 18)
-theme_override_colors/font_color = Color(0.35, 0.96, 0.55, 1)
-theme_override_font_size = 24
-text = "⌖"
-horizontal_alignment = 1
-vertical_alignment = 1
-
-[node name="BriefingLabel" type="Label" parent="BottomPanel/VBox"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_colors/font_color = Color(0.88, 0.91, 0.95, 1)
 theme_override_font_size = 14
+text = "• MISSION OBJECTIVES"
+
+[node name="BriefingLabel" type="Label" parent="ObjectivesCard/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.92, 0.94, 0.97, 1)
+theme_override_font_size = 15
 text = "Deploying squad..."
 autowrap_mode = 2
 
-[node name="LoadBar" type="ProgressBar" parent="BottomPanel/VBox"]
+[node name="TipPanel" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 44.0
+offset_top = -134.0
+offset_right = 560.0
+offset_bottom = -92.0
+grow_vertical = 0
+theme_override_styles/panel = SubResource("StyleBoxFlat_tip")
+
+[node name="TipLabel" type="Label" parent="TipPanel"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 12)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.94, 0.84, 0.56, 0.96)
+theme_override_font_size = 13
+text = "TIP: Aim for the head for 2.5x critical headshot damage."
+
+[node name="BottomDeploy" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 44.0
+offset_top = -80.0
+offset_right = 560.0
+offset_bottom = -26.0
+grow_vertical = 0
+theme_override_constants/separation = 6
+
+[node name="DeployRow" type="HBoxContainer" parent="BottomDeploy"]
+layout_mode = 2
+
+[node name="SpinnerLabel" type="Label" parent="BottomDeploy/DeployRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.96, 0.78, 0.30, 1)
+theme_override_font_size = 18
+text = "DEPLOYING SQUAD... 0%"
+
+[node name="LoadBar" type="ProgressBar" parent="BottomDeploy"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 10)
 layout_mode = 2
 show_percentage = false
-
-[node name="TipLabel" type="Label" parent="BottomPanel/VBox"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_colors/font_color = Color(0.68, 0.78, 0.86, 0.9)
-theme_override_font_size = 13
-text = "TIP: Press [F] to switch between 3rd-Person and 1st-Person camera."

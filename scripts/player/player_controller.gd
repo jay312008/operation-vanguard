@@ -219,9 +219,11 @@ func _process_downed(delta: float) -> void:
 	head.position.y = lerpf(head.position.y, 0.56, clampf(delta * 8.0, 0.0, 1.0))
 	if third_person_body:
 		third_person_body.scale = Vector3.ONE
-		third_person_body.position.y = lerpf(third_person_body.position.y, 0.24, clampf(delta * 8.0, 0.0, 1.0))
+		third_person_body.position.y = 0.0
 	if soldier_model:
-		soldier_model.rotation_degrees.x = lerpf(soldier_model.rotation_degrees.x, -72.0, clampf(delta * 8.0, 0.0, 1.0))
+		soldier_model.rotation_degrees.x = 0.0
+	if _body_ap and _body_ap.has_animation("soldier_clips/death") and _body_ap.current_animation != "soldier_clips/death":
+		_body_ap.play("soldier_clips/death", 0.15)
 	# Very slow crawl while downed
 	var kb_vec := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var input_vec := kb_vec if kb_vec.length_squared() > 0.01 else touch_move_vec
@@ -247,6 +249,8 @@ func complete_revive(restored_hp: float = 70.0) -> void:
 		third_person_body.position.y = 0.0
 	if soldier_model:
 		soldier_model.rotation_degrees.x = 0.0
+	if _body_ap and _body_ap.has_animation("soldier_clips/idle"):
+		_body_ap.play("soldier_clips/idle", 0.15)
 	EventBus.player_health_changed.emit(health, max_health)
 	EventBus.player_revived.emit()
 
