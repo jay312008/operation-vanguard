@@ -83,7 +83,7 @@ func _ready() -> void:
 
 
 func _setup_fp_arms() -> void:
-	# Clean tactical viewmodel framing (removed broken 5-track T-pose pale arm rig)
+	# Gloved hands are built directly into viewmodel_ak.glb & viewmodel_deagle.glb (zero hand/gun misalignment!)
 	_fp_arms = null
 	_fp_arms_ap = null
 
@@ -96,7 +96,6 @@ func _build_knife_viewmodel() -> Node3D:
 			var inst := ps.instantiate() as Node3D
 			if inst:
 				inst.name = "CombatKnifeVisual"
-				# Knife.fbx is authored in millimeters (~0.0097m), so 32x = crisp 31cm tactical combat knife
 				inst.position = Vector3(0.05, -0.04, -0.18)
 				inst.rotation_degrees = Vector3(12.0, -58.0, 24.0)
 				inst.scale = Vector3.ONE * 32.0
@@ -114,9 +113,18 @@ func _preload_weapon_model(wd: WeaponData) -> void:
 		model_pivot.add_child(k)
 		_weapon_models[wd.weapon_id] = k
 		return
-	if wd.model_path.is_empty() or not ResourceLoader.exists(wd.model_path):
+	# Use complete rigged gloved-hands viewmodels for Rifle (AK-47) & Pistol (Desert Eagle)
+	var model_res := wd.model_path
+	var is_gloved_vm := false
+	if wd.weapon_id == "m4a1" and ResourceLoader.exists("res://assets/warzone/viewmodels/viewmodel_ak.glb"):
+		model_res = "res://assets/warzone/viewmodels/viewmodel_ak.glb"
+		is_gloved_vm = true
+	elif wd.weapon_id == "m9" and ResourceLoader.exists("res://assets/warzone/viewmodels/viewmodel_deagle.glb"):
+		model_res = "res://assets/warzone/viewmodels/viewmodel_deagle.glb"
+		is_gloved_vm = true
+	if model_res.is_empty() or not ResourceLoader.exists(model_res):
 		return
-	var ps := load(wd.model_path) as PackedScene
+	var ps := load(model_res) as PackedScene
 	if not ps:
 		return
 	var inst := ps.instantiate() as Node3D
@@ -124,29 +132,37 @@ func _preload_weapon_model(wd: WeaponData) -> void:
 		return
 	inst.visible = false
 
-	# Align verified weapon forward axis (+X -> -Z in Godot) matching FP_Arms.fbx scale 1.0
-	if wd.weapon_id == "m4a1":
-		inst.rotation_degrees = Vector3(0.0, 90.0, 0.0)
-		inst.scale = Vector3.ONE
-	elif wd.weapon_id == "m9":
-		inst.rotation_degrees = Vector3(0.0, 90.0, 0.0)
-		inst.scale = Vector3.ONE
-	elif wd.weapon_id == "m870":
-		inst.rotation_degrees = Vector3(0.0, 90.0, 0.0)
-		inst.scale = Vector3.ONE * 0.17
-
-	if not wd.albedo_path.is_empty():
-		_ensure_albedo(inst, wd.albedo_path)
+	if is_gloved_vm:
+		if wd.weapon_id == "m4a1":
+			inst.position = Vector3(0.09, -0.13, 0.24)
+			inst.rotation_degrees = Vector3(0.0, 2.0, 0.0)
+			inst.scale = Vector3.ONE * 1.26
+		elif wd.weapon_id == "m9":
+			inst.position = Vector3(0.02, 0.10, 0.10)
+			inst.rotation_degrees = Vector3.ZERO
+			inst.scale = Vector3.ONE * 1.10
+	else:
+		if wd.weapon_id == "m4a1":
+			inst.rotation_degrees = Vector3(0.0, 90.0, 0.0)
+			inst.scale = Vector3.ONE
+		elif wd.weapon_id == "m9":
+			inst.rotation_degrees = Vector3(0.0, 90.0, 0.0)
+			inst.scale = Vector3.ONE
+		elif wd.weapon_id == "m870":
+			inst.rotation_degrees = Vector3(0.0, 90.0, 0.0)
+			inst.scale = Vector3.ONE * 0.17
+		if not wd.albedo_path.is_empty():
+			_ensure_albedo(inst, wd.albedo_path)
 
 	model_pivot.add_child(inst)
 	_weapon_models[wd.weapon_id] = inst
 
 	var ap := _find_anim_player(inst)
-	if not ap and (not wd.fire_anim_fbx.is_empty() or not wd.reload_anim_fbx.is_empty()):
+	if not is_gloved_vm and not ap and (not wd.fire_anim_fbx.is_empty() or not wd.reload_anim_fbx.is_empty()):
 		ap = AnimationPlayer.new()
 		ap.name = "WeaponAnimPlayer"
 		inst.add_child(ap)
-	if ap:
+	if ap and not is_gloved_vm:
 		_load_weapon_clips(ap, wd)
 		_weapon_aps[wd.weapon_id] = ap
 
@@ -387,16 +403,28 @@ func _update_viewmodel_pose(delta: float) -> void:
 	_melee_punch_z = lerpf(_melee_punch_z, 0.0, clampf(delta * 14.0, 0.0, 1.0))
 	_equip_dip = lerpf(_equip_dip, 0.0, clampf(delta * 8.0, 0.0, 1.0))
 
-	var reload_dip := -0.18 if is_reloading else 0.0
-	var desired_pos := target_pos + bob_vec + Vector3(_sway_offset.x, _sway_offset.y - _equip_dip + reload_dip, _kick_z + _melee_punch_z)
-	model_pivot.position = model_pivot.position.lerp(desired_pos, clampf(delta * 16.0, 0.0, 1.0))
+	var reload_dip := 0.0
+	var reload_rot := Vector3.ZERO
+	if is_reloading and current_weapon.reload_time > 0.05:
+		var rprog := clampf(1.0 - (_reload_timer / current_weapon.reload_time), 0.0, 1.0)
+		var dip_curve := sin(rprog * PI)
+		reload_dip = -0.22 * dip_curve
+		reload_rot = Vector3(-22.0 * dip_curve, -16.0 * dip_curve, 26.0 * dip_curve)
 
-	var target_rot := Vector3(_kick_rot_x, 0.0, 0.0)
+	var melee_arc := Vector3.ZERO
+	var melee_rot := Vector3.ZERO
+	if _melee_punch_z < -0.005:
+		var mf := clampf(absf(_melee_punch_z) / 0.28, 0.0, 1.0)
+		melee_arc = Vector3(-0.14 * mf, -0.06 * mf, _melee_punch_z)
+		melee_rot = Vector3(-28.0 * mf, 34.0 * mf, -42.0 * mf)
+
+	var desired_pos := target_pos + bob_vec + melee_arc + Vector3(_sway_offset.x, _sway_offset.y - _equip_dip + reload_dip, _kick_z)
+	model_pivot.position = model_pivot.position.lerp(desired_pos, clampf(delta * 18.0, 0.0, 1.0))
+
+	var target_rot := Vector3(_kick_rot_x, 0.0, 0.0) + reload_rot + melee_rot
 	if is_sprinting and not is_ads and not is_reloading:
-		target_rot += Vector3(-12.0, 26.0, -14.0)
-	elif is_reloading:
-		target_rot += Vector3(-18.0, -12.0, 20.0)
-	model_pivot.rotation_degrees = model_pivot.rotation_degrees.lerp(target_rot, clampf(delta * 12.0, 0.0, 1.0))
+		target_rot += Vector3(-11.0, 22.0, -12.0)
+	model_pivot.rotation_degrees = model_pivot.rotation_degrees.lerp(target_rot, clampf(delta * 14.0, 0.0, 1.0))
 
 	var spread_deg := (current_weapon.ads_spread_deg if is_ads else current_weapon.hip_spread_deg) + _bloom_deg + speed_ratio * (0.4 if is_ads else 2.2)
 	EventBus.crosshair_spread_changed.emit(clampf(8.0 + spread_deg * 5.2, 8.0, 56.0), is_ads)
@@ -678,3 +706,6 @@ func _play_wpn_anim(anim_key: String) -> void:
 		if _fp_arms_ap.has_animation(arms_anim):
 			_fp_arms_ap.stop()
 			_fp_arms_ap.play(arms_anim)
+			if anim_key == "base":
+				_fp_arms_ap.seek(0.0, true)
+				_fp_arms_ap.pause()

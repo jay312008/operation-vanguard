@@ -13,8 +13,9 @@ const ALLY_SCENE: PackedScene = preload("res://scenes/enemies/squad_ally.tscn")
 
 func _ready() -> void:
 	_enhance_atmosphere_and_lighting()
-	_build_enterable_tactical_house(Vector3(-12.0, 0.0, 12.0))
-	_build_enterable_tactical_house(Vector3(14.0, 0.0, -6.0))
+	_upgrade_ground_pbr()
+	_clear_old_grey_box_arena()
+	_build_mission_specific_environment()
 	_spawn_squad_partner()
 	AudioManager.play_music("combat_action", -9.0)
 
@@ -26,11 +27,167 @@ func _ready() -> void:
 	else:
 		set_meta("world_prop_colliders", 0)
 
-	# Ensure CSGCombiner3D / static geometry are on World layer
 	_ensure_world_collision_layers(self)
 
 	if bake_navmesh_at_runtime and DisplayServer.get_name() != "headless":
 		_bake_navmesh.call_deferred()
+
+
+func _clear_old_grey_box_arena() -> void:
+	# Remove the old prototype grey CSG cover walls and cartoon medieval buildings so each mission looks brand new!
+	for child in get_children():
+		var ln := child.name.to_lower()
+		if child is CSGBox3D and not ("ground" in ln or "floor" in ln):
+			child.visible = false
+			(child as CSGBox3D).use_collision = false
+		elif ln == "geometry" or ln == "arenageometry" or ln == "worldgeometry":
+			for gc in child.get_children():
+				var gln := gc.name.to_lower()
+				if not ("ground" in gln or "floor" in gln):
+					if gc is Node3D:
+						(gc as Node3D).visible = false
+					if gc is CSGShape3D:
+						(gc as CSGShape3D).use_collision = false
+	var props_root := get_node_or_null(props_root_path)
+	if props_root:
+		for child in props_root.get_children():
+			var ln := child.name.to_lower()
+			if "building" in ln or "watchtower" in ln or "tower" in ln or "wall" in ln or "hedge" in ln:
+				if child is Node3D:
+					(child as Node3D).visible = false
+
+
+func _make_pbr_mat(prefix: String, uv_scale: Vector3, tint: Color = Color.WHITE) -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = tint
+	mat.uv1_scale = uv_scale
+	var diff_p := "res://assets/environment/pbr/%s_diff.jpg" % prefix
+	var nor_p := "res://assets/environment/pbr/%s_nor.jpg" % prefix
+	var rough_p := "res://assets/environment/pbr/%s_rough.jpg" % prefix
+	if ResourceLoader.exists(diff_p):
+		mat.albedo_texture = load(diff_p) as Texture2D
+	if ResourceLoader.exists(nor_p):
+		mat.normal_enabled = true
+		mat.normal_texture = load(nor_p) as Texture2D
+		mat.normal_scale = 1.15
+	if ResourceLoader.exists(rough_p):
+		mat.roughness_texture = load(rough_p) as Texture2D
+		mat.roughness = 1.0
+	else:
+		mat.roughness = 0.88
+	return mat
+
+
+func _upgrade_ground_pbr() -> void:
+	var scene_name := name.to_lower()
+	var is_coverfire := "ironclad" in scene_name or "02" in scene_name or "blackout" in scene_name or "03" in scene_name
+	var prefix := "concrete_floor" if is_coverfire else "desert_dirt"
+	var tint := Color(0.84, 0.88, 0.94) if is_coverfire else Color(0.95, 0.90, 0.82)
+	var ground_mat := _make_pbr_mat(prefix, Vector3(22.0, 22.0, 1.0), tint)
+	_apply_ground_recursive(self, ground_mat)
+
+
+func _apply_ground_recursive(node: Node, mat: Material) -> void:
+	var lname := node.name.to_lower()
+	if lname == "ground" or lname == "floor" or lname == "groundmesh":
+		if node is CSGBox3D:
+			(node as CSGBox3D).material = mat
+		elif node is MeshInstance3D:
+			(node as MeshInstance3D).material_override = mat
+		for gc in node.get_children():
+			if gc is MeshInstance3D:
+				(gc as MeshInstance3D).material_override = mat
+	for c in node.get_children():
+		_apply_ground_recursive(c, mat)
+
+
+func _build_mission_specific_environment() -> void:
+	var scene_name := name.to_lower()
+	var is_m2 := "ironclad" in scene_name or "02" in scene_name
+	var is_m3 := "blackout" in scene_name or "03" in scene_name
+
+	var holder := Node3D.new()
+	holder.name = "UserDriveWarzoneMap"
+	add_child(holder)
+
+	if is_m2 or is_m3:
+		# MISSION 2 & 3: Completely different location — User's CoverFire Snowy Mountain Industrial Military Base!
+		var cf_path := "res://assets/user_drive/coverfire_firing_industry_lowpoly.glb"
+		if ResourceLoader.exists(cf_path):
+			var cf_ps := load(cf_path) as PackedScene
+			if cf_ps:
+				var cf := cf_ps.instantiate() as Node3D
+				if cf:
+					# Scale & position so the central snowy industrial base opens directly onto the catwalk & mountain vista!
+					cf.scale = Vector3.ONE * 0.45
+					cf.position = Vector3(0.0, -3.2, -8.0)
+					cf.rotation_degrees.y = 90.0 if is_m3 else 95.0
+					holder.add_child(cf)
+		# Add tactical crates/ammo/barriers in the industrial yard
+		_spawn_tactical_cover_cluster(holder, [
+			[Vector3(-6.0, 0.0, 18.0), 12.0],
+			[Vector3(7.0, 0.0, 14.0), -20.0],
+			[Vector3(-4.0, 0.0, 2.0), 35.0],
+			[Vector3(8.5, 0.0, -10.0), -15.0],
+		])
+	else:
+		# MISSION 1: Desert Call of Duty 4 Backlot Urban Warzone Street (8 Backlot buildings — zero old grey boxes!)
+		var backlot_path := "res://assets/user_drive/cod_4_backlot_building.glb"
+		if ResourceLoader.exists(backlot_path):
+			var bk_ps := load(backlot_path) as PackedScene
+			if bk_ps:
+				for spec in [
+					[Vector3(-19.0, 0.0, 16.0), 0.0, 0.032],
+					[Vector3(19.0, 0.0, 12.0), 180.0, 0.032],
+					[Vector3(-21.0, 0.0, -4.0), 90.0, 0.034],
+					[Vector3(21.0, 0.0, -8.0), -90.0, 0.034],
+					[Vector3(-14.0, 0.0, -24.0), 0.0, 0.032],
+					[Vector3(14.0, 0.0, -26.0), 180.0, 0.032],
+					[Vector3(-34.0, 0.0, -14.0), 90.0, 0.036],
+					[Vector3(34.0, 0.0, 2.0), -90.0, 0.036],
+				]:
+					var inst := bk_ps.instantiate() as Node3D
+					if inst:
+						inst.position = spec[0]
+						inst.rotation_degrees.y = float(spec[1])
+						inst.scale = Vector3.ONE * float(spec[2])
+						holder.add_child(inst)
+		_spawn_tactical_cover_cluster(holder, [
+			[Vector3(-6.5, 0.0, 18.0), 18.0],
+			[Vector3(6.0, 0.0, 15.0), -22.0],
+			[Vector3(-3.0, 0.0, 3.0), 40.0],
+			[Vector3(7.5, 0.0, -7.0), -12.0],
+			[Vector3(-8.0, 0.0, -12.0), 25.0],
+		])
+
+	_add_static_colliders_recursive(holder)
+
+
+func _spawn_tactical_cover_cluster(holder: Node3D, spots: Array) -> void:
+	var crates_path := "res://assets/user_drive/crates_and_barrels.glb"
+	var ammo_path := "res://assets/user_drive/ammo_box_-_game_asset.glb"
+	var barrier_path := "res://assets/environment/polyhaven/concrete_road_barrier/concrete_road_barrier.gltf"
+	var cp_ps := load(crates_path) as PackedScene if ResourceLoader.exists(crates_path) else null
+	var am_ps := load(ammo_path) as PackedScene if ResourceLoader.exists(ammo_path) else null
+	var bp_ps := load(barrier_path) as PackedScene if ResourceLoader.exists(barrier_path) else null
+	for i in range(spots.size()):
+		var pos: Vector3 = spots[i][0]
+		var rot: float = float(spots[i][1])
+		if cp_ps and (i % 2 == 0):
+			var c := cp_ps.instantiate() as Node3D
+			c.position = pos
+			c.rotation_degrees.y = rot
+			holder.add_child(c)
+		elif bp_ps:
+			var b := bp_ps.instantiate() as Node3D
+			b.position = pos
+			b.rotation_degrees.y = rot
+			holder.add_child(b)
+		if am_ps and i < 3:
+			var a := am_ps.instantiate() as Node3D
+			a.position = pos + Vector3(1.6, 0.0, 0.8)
+			a.rotation_degrees.y = rot + 30.0
+			holder.add_child(a)
 
 
 func _enhance_atmosphere_and_lighting() -> void:
@@ -38,56 +195,40 @@ func _enhance_atmosphere_and_lighting() -> void:
 	var is_night := "blackout" in scene_name or "03" in scene_name
 	var is_sunset := "ironclad" in scene_name or "02" in scene_name
 
-	# Upgrade WorldEnvironment with real ProceduralSkyMaterial, ACES Filmic tonemapping & atmospheric depth fog
+	# Upgrade WorldEnvironment with REAL scanned Poly Haven HDRI skies + ACES Filmic tonemapping
 	var we := find_child("WorldEnvironment", true, false) as WorldEnvironment
 	if not we:
 		we = WorldEnvironment.new()
 		we.name = "WorldEnvironment"
 		add_child(we)
 	var env := we.environment.duplicate() as Environment if we.environment else Environment.new()
-	var sky_mat := ProceduralSkyMaterial.new()
+	var hdr_path := "res://assets/environment/skybox/sky_day.hdr"
 	if is_night:
-		sky_mat.sky_top_color = Color(0.03, 0.05, 0.09)
-		sky_mat.sky_horizon_color = Color(0.08, 0.13, 0.18)
-		sky_mat.ground_bottom_color = Color(0.03, 0.04, 0.05)
-		sky_mat.ground_horizon_color = Color(0.07, 0.10, 0.13)
-		env.ambient_light_color = Color(0.28, 0.38, 0.48)
-		env.ambient_light_energy = 0.45
-		env.fog_light_color = Color(0.07, 0.11, 0.15)
-		env.fog_density = 0.008
+		hdr_path = "res://assets/environment/skybox/sky_night.hdr"
 	elif is_sunset:
-		sky_mat.sky_top_color = Color(0.20, 0.28, 0.42)
-		sky_mat.sky_horizon_color = Color(0.88, 0.56, 0.32)
-		sky_mat.ground_bottom_color = Color(0.18, 0.14, 0.11)
-		sky_mat.ground_horizon_color = Color(0.62, 0.44, 0.30)
-		sky_mat.sun_angle_max = 18.0
-		env.ambient_light_color = Color(0.85, 0.68, 0.52)
-		env.ambient_light_energy = 0.48
-		env.fog_light_color = Color(0.76, 0.54, 0.36)
-		env.fog_density = 0.0055
-	else:
-		# Crisp desert tactical daylight (matches reference Image 2 — no blown-out white glare!)
-		sky_mat.sky_top_color = Color(0.24, 0.46, 0.72)
-		sky_mat.sky_horizon_color = Color(0.78, 0.76, 0.68)
-		sky_mat.ground_bottom_color = Color(0.26, 0.23, 0.19)
-		sky_mat.ground_horizon_color = Color(0.66, 0.62, 0.54)
-		sky_mat.sun_angle_max = 14.0
-		env.ambient_light_color = Color(0.74, 0.72, 0.66)
-		env.ambient_light_energy = 0.42
-		env.fog_light_color = Color(0.72, 0.69, 0.62)
-		env.fog_density = 0.0045
+		hdr_path = "res://assets/environment/skybox/sky_sunset.hdr"
 
 	var sky := Sky.new()
-	sky.sky_material = sky_mat
+	if ResourceLoader.exists(hdr_path):
+		var psky := PanoramaSkyMaterial.new()
+		psky.panorama = load(hdr_path) as Texture2D
+		psky.energy_multiplier = 0.85 if not is_night else 0.55
+		sky.sky_material = psky
+	else:
+		sky.sky_material = ProceduralSkyMaterial.new()
+
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_sky_contribution = 0.72
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 0.90
+	env.tonemap_exposure = 0.92
 	env.fog_enabled = true
+	env.fog_sky_affect = 0.0
+	env.fog_light_color = Color(0.08, 0.12, 0.16) if is_night else (Color(0.76, 0.54, 0.36) if is_sunset else Color(0.74, 0.71, 0.65))
+	env.fog_density = 0.006 if is_night else 0.0028
 	we.environment = env
 
-	# Balance sun intensity so weathered concrete never blows out to pure white
 	var sun := find_child("DirectionalLight3D", true, false) as DirectionalLight3D
 	if sun:
 		sun.shadow_enabled = true
@@ -99,7 +240,7 @@ func _enhance_atmosphere_and_lighting() -> void:
 			sun.light_energy = 1.25
 		else:
 			sun.light_color = Color(1.0, 0.94, 0.84)
-			sun.light_energy = 1.20
+			sun.light_energy = 1.15
 
 
 func _ground_world_props(props_root: Node) -> void:
@@ -150,19 +291,9 @@ func _build_enterable_tactical_house(origin: Vector3) -> void:
 	house.position = origin
 	add_child(house)
 
-	var wall_mat := StandardMaterial3D.new()
-	if ResourceLoader.exists("res://assets/environment/textures/concrete_light.png"):
-		wall_mat.albedo_texture = load("res://assets/environment/textures/concrete_light.png") as Texture2D
-		wall_mat.uv1_scale = Vector3(2.0, 1.5, 1.0)
-	wall_mat.albedo_color = Color(0.84, 0.78, 0.68)
-	wall_mat.roughness = 0.92
-
-	var floor_mat := StandardMaterial3D.new()
-	if ResourceLoader.exists("res://assets/environment/textures/concrete_dark.png"):
-		floor_mat.albedo_texture = load("res://assets/environment/textures/concrete_dark.png") as Texture2D
-		floor_mat.uv1_scale = Vector3(3.0, 3.0, 1.0)
-	floor_mat.albedo_color = Color(0.75, 0.72, 0.68)
-	floor_mat.roughness = 0.94
+	# Real Poly Haven scanned PBR concrete block wall & worn concrete floor
+	var wall_mat := _make_pbr_mat("concrete_wall", Vector3(2.4, 1.4, 1.0), Color(0.92, 0.88, 0.80))
+	var floor_mat := _make_pbr_mat("concrete_floor", Vector3(3.0, 3.0, 1.0), Color(0.85, 0.82, 0.78))
 
 	var trim_mat := StandardMaterial3D.new()
 	trim_mat.albedo_color = Color(0.24, 0.23, 0.21)
