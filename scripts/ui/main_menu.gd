@@ -7,6 +7,8 @@ const THUMBS := {
 	"m01_daybreak": "res://assets/ui/thumb_daybreak.png",
 	"m02_ironclad": "res://assets/ui/thumb_ironclad.png",
 	"m03_blackout": "res://assets/ui/thumb_blackout.png",
+	"m04_sandstorm": "res://assets/ui/thumb_daybreak.png",
+	"m05_frostbite": "res://assets/ui/thumb_ironclad.png",
 }
 
 @onready var campaign_panel: PanelContainer = %CampaignPanel
@@ -43,6 +45,7 @@ func _ready() -> void:
 	_build_hud_size_customizer()
 	_sync_settings_ui()
 	_bind_hover_sfx(self)
+	_build_aaa_menu()
 
 	%CampaignBtn.pressed.connect(func() -> void:
 		AudioManager.play_ui("ui_click")
@@ -396,3 +399,139 @@ func _sync_settings_ui() -> void:
 	invert_check.button_pressed = SettingsManager.invert_y
 	third_person_check.button_pressed = SettingsManager.third_person_default
 	touch_option.selected = SettingsManager.touch_controls_mode
+
+
+# ---------------------------------------------------------------- AAA menu (v6.5)
+var _aaa_root: Control
+var _aaa_main: Control
+var _aaa_select: CampaignSelect
+var _menu_btns: Array[Button] = []
+
+
+func _menu_button(text: String, active: bool) -> Button:
+	var b := Button.new()
+	b.text = "   " + text
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.custom_minimum_size = Vector2(340, 58)
+	b.add_theme_font_size_override("font_size", 22)
+	b.add_theme_color_override("font_color", UIKit.TEXT if not active else Color.WHITE)
+	b.add_theme_color_override("font_hover_color", UIKit.AMBER_HI)
+	b.add_theme_color_override("font_pressed_color", UIKit.AMBER)
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = Color(0.96, 0.72, 0.2, 0.16) if active else Color(0, 0, 0, 0)
+	normal.border_width_left = 6 if active else 0
+	normal.border_color = UIKit.AMBER
+	normal.content_margin_left = 16
+	var hover := normal.duplicate() as StyleBoxFlat
+	hover.bg_color = Color(0.96, 0.72, 0.2, 0.12)
+	hover.border_width_left = 4
+	b.add_theme_stylebox_override("normal", normal)
+	b.add_theme_stylebox_override("hover", hover)
+	b.add_theme_stylebox_override("pressed", hover)
+	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	return b
+
+
+func _build_aaa_menu() -> void:
+	for n in ["Background", "LeftVignette", "LeftRail", "CampaignPanel"]:
+		var node := get_node_or_null(n) as CanvasItem
+		if node:
+			node.visible = false
+	_aaa_root = Control.new()
+	_aaa_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_aaa_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_aaa_root)
+	move_child(_aaa_root, 0)
+
+	# ---- main screen
+	_aaa_main = Control.new()
+	_aaa_main.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_aaa_main.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_aaa_root.add_child(_aaa_main)
+	_aaa_main.add_child(UIKit.cover_rect(load(UIKit.MENU_BG) as Texture2D))
+	var sl := UIKit.scrim_left(0.9)
+	sl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	sl.anchor_right = 0.5
+	_aaa_main.add_child(sl)
+	var sb := UIKit.scrim_bottom(0.75)
+	sb.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	sb.anchor_top = 0.8
+	_aaa_main.add_child(sb)
+
+	var col := VBoxContainer.new()
+	col.position = Vector2(48, 32)
+	col.add_theme_constant_override("separation", 4)
+	_aaa_main.add_child(col)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 14)
+	col.add_child(head)
+	head.add_child(UIKit.chevron_logo(92))
+	var tb := VBoxContainer.new()
+	tb.add_theme_constant_override("separation", 0)
+	head.add_child(tb)
+	tb.add_child(UIKit.label("OPERATION", 38, Color.WHITE, true))
+	tb.add_child(UIKit.label("VANGUARD", 38, Color.WHITE, true))
+	col.add_child(UIKit.label("SQUAD OPERATIONAL COMMAND // v6.1", 13, UIKit.TEXT_DIM))
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(0, 26)
+	col.add_child(gap)
+
+	var defs := [
+		["CAMPAIGN", func() -> void: _show_select(true)],
+		["MULTIPLAYER", func() -> void: _toggle_panel(mp_panel)],
+		["LOADOUT & CONTROLS", func() -> void: _toggle_panel(loadout_panel)],
+		["SETTINGS", func() -> void: _toggle_panel(settings_panel)],
+		["EXIT", func() -> void: get_tree().quit()],
+	]
+	for i in defs.size():
+		var b := _menu_button(defs[i][0], i == 0)
+		var cb: Callable = defs[i][1]
+		b.pressed.connect(func() -> void:
+			AudioManager.play_ui("ui_click")
+			cb.call()
+		)
+		col.add_child(b)
+		_menu_btns.append(b)
+
+	var status := HBoxContainer.new()
+	status.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	status.position = Vector2(48, 0)
+	status.anchor_top = 1.0
+	status.anchor_bottom = 1.0
+	status.offset_top = -48
+	status.offset_bottom = -16
+	status.add_theme_constant_override("separation", 10)
+	_aaa_main.add_child(status)
+	var dot := ColorRect.new()
+	dot.color = Color(0.2, 0.9, 0.35)
+	dot.custom_minimum_size = Vector2(10, 10)
+	dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	status.add_child(dot)
+	status.add_child(UIKit.label("SERVER STATUS: ONLINE  //  TAC-NET READY", 13, UIKit.TEXT_DIM))
+	var tap := UIKit.label("TAP TO SELECT", 13, UIKit.TEXT_DIM)
+	tap.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	tap.anchor_left = 1.0
+	tap.anchor_top = 1.0
+	tap.anchor_right = 1.0
+	tap.anchor_bottom = 1.0
+	tap.offset_left = -200
+	tap.offset_top = -44
+	tap.offset_right = -40
+	tap.offset_bottom = -16
+	tap.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_aaa_main.add_child(tap)
+
+	# ---- select screen (lazy-built once missions are available)
+	_aaa_select = CampaignSelect.new()
+	_aaa_select.visible = false
+	_aaa_root.add_child(_aaa_select)
+	_aaa_select.back_pressed.connect(func() -> void: _show_select(false))
+
+
+func _show_select(on: bool) -> void:
+	_close_all_panels()
+	_aaa_select.visible = on
+	_aaa_main.visible = not on
+	if on:
+		_aaa_select.modulate.a = 0.0
+		create_tween().tween_property(_aaa_select, "modulate:a", 1.0, 0.25)

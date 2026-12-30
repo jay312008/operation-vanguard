@@ -411,45 +411,66 @@ func _update_viewmodel_pose(delta: float) -> void:
 	var is_moving := false
 	var speed_ratio := 0.0
 	var is_sprinting := false
+	var is_sliding := false
+	var is_airborne := false
 	if _player_ref:
 		var flat_v := Vector2(_player_ref.velocity.x, _player_ref.velocity.z).length()
-		speed_ratio = clampf(flat_v / 8.0, 0.0, 1.0)
-		is_moving = flat_v > 0.35 and _player_ref.is_on_floor()
+		speed_ratio = clampf(flat_v / 8.2, 0.0, 1.0)
+		is_moving = flat_v > 0.30 and _player_ref.is_on_floor()
 		is_sprinting = bool(_player_ref.get("is_sprinting"))
+		is_sliding = bool(_player_ref.get("is_sliding"))
+		is_airborne = not _player_ref.is_on_floor()
 
+	# Organic idle breathing + expressive figure-8 walk & tactical sprint swing
+	var t_now := Time.get_ticks_msec() * 0.001
+	var breath := Vector3(sin(t_now * 1.4) * 0.0025, sin(t_now * 2.2) * 0.0035, 0.0) if not is_ads else Vector3.ZERO
 	if is_moving:
-		_bob_phase += delta * lerpf(6.5, 13.0, speed_ratio)
-	var bob_amp := (0.003 if is_ads else 0.015) * speed_ratio
-	var bob_vec := Vector3(cos(_bob_phase * 0.5) * bob_amp, sin(_bob_phase) * bob_amp * 0.85, 0.0) if is_moving else Vector3.ZERO
+		_bob_phase += delta * lerpf(7.0, 14.5, speed_ratio)
+	var bob_amp := (0.003 if is_ads else (0.032 if is_sprinting else 0.020)) * speed_ratio
+	var bob_vec := Vector3(cos(_bob_phase * 0.5) * bob_amp, -absf(sin(_bob_phase * 0.5)) * bob_amp * 0.95, 0.0) if is_moving else Vector3.ZERO
+	var sprint_roll := sin(_bob_phase * 0.5) * (6.5 if is_sprinting else 2.2) * speed_ratio if (is_moving and not is_ads) else 0.0
 
 	_sway_offset = _sway_offset.lerp(Vector2.ZERO, clampf(delta * 10.0, 0.0, 1.0))
 	_kick_z = lerpf(_kick_z, 0.0, clampf(delta * 18.0, 0.0, 1.0))
 	_kick_rot_x = lerpf(_kick_rot_x, 0.0, clampf(delta * 16.0, 0.0, 1.0))
 	_melee_punch_z = lerpf(_melee_punch_z, 0.0, clampf(delta * 14.0, 0.0, 1.0))
-	_equip_dip = lerpf(_equip_dip, 0.0, clampf(delta * 8.0, 0.0, 1.0))
+	_equip_dip = lerpf(_equip_dip, 0.0, clampf(delta * 8.5, 0.0, 1.0))
 
-	var reload_dip := 0.0
+	# 3-stage tactical reload animation: 1) cant & drop mag, 2) mag-slap thump, 3) bolt-rack tug
+	var reload_off := Vector3.ZERO
 	var reload_rot := Vector3.ZERO
 	if is_reloading and current_weapon.reload_time > 0.05:
 		var rprog := clampf(1.0 - (_reload_timer / current_weapon.reload_time), 0.0, 1.0)
-		var dip_curve := sin(rprog * PI)
-		reload_dip = -0.22 * dip_curve
-		reload_rot = Vector3(-22.0 * dip_curve, -16.0 * dip_curve, 26.0 * dip_curve)
+		var env := sin(rprog * PI)
+		var slap := exp(-pow((rprog - 0.56) / 0.07, 2.0)) * 0.055
+		var bolt := exp(-pow((rprog - 0.80) / 0.06, 2.0)) * 0.065
+		reload_off = Vector3(-0.06 * env, -0.20 * env + slap, bolt)
+		reload_rot = Vector3(-24.0 * env + bolt * 140.0, -18.0 * env, 32.0 * env)
 
 	var melee_arc := Vector3.ZERO
 	var melee_rot := Vector3.ZERO
 	if _melee_punch_z < -0.005:
 		var mf := clampf(absf(_melee_punch_z) / 0.28, 0.0, 1.0)
-		melee_arc = Vector3(-0.14 * mf, -0.06 * mf, _melee_punch_z)
-		melee_rot = Vector3(-28.0 * mf, 34.0 * mf, -42.0 * mf)
+		melee_arc = Vector3(-0.18 * mf, -0.06 * mf, _melee_punch_z * 1.15)
+		melee_rot = Vector3(-32.0 * mf, 42.0 * mf, -48.0 * mf)
 
-	var desired_pos := target_pos + bob_vec + melee_arc + Vector3(_sway_offset.x, _sway_offset.y - _equip_dip + reload_dip, _kick_z)
-	model_pivot.position = model_pivot.position.lerp(desired_pos, clampf(delta * 18.0, 0.0, 1.0))
+	var stance_pos := Vector3.ZERO
+	var stance_rot := Vector3.ZERO
+	if is_sliding and not is_ads:
+		stance_pos = Vector3(-0.04, -0.06, 0.02)
+		stance_rot = Vector3(-6.0, 10.0, 22.0)
+	elif is_sprinting and not is_ads and not is_reloading:
+		stance_pos = Vector3(-0.07, -0.045, 0.03)
+		stance_rot = Vector3(-14.0, 28.0, 14.0)
+	elif is_airborne and not is_ads:
+		stance_pos = Vector3(0.0, -0.035, 0.0)
+		stance_rot = Vector3(-5.0, 0.0, 0.0)
 
-	var target_rot := Vector3(_kick_rot_x, 0.0, 0.0) + reload_rot + melee_rot
-	if is_sprinting and not is_ads and not is_reloading:
-		target_rot += Vector3(-11.0, 22.0, -12.0)
-	model_pivot.rotation_degrees = model_pivot.rotation_degrees.lerp(target_rot, clampf(delta * 14.0, 0.0, 1.0))
+	var desired_pos := target_pos + breath + bob_vec + stance_pos + melee_arc + reload_off + Vector3(_sway_offset.x, _sway_offset.y - _equip_dip, _kick_z)
+	model_pivot.position = model_pivot.position.lerp(desired_pos, clampf(delta * 16.0, 0.0, 1.0))
+
+	var target_rot := Vector3(_kick_rot_x, 0.0, sprint_roll) + stance_rot + reload_rot + melee_rot
+	model_pivot.rotation_degrees = model_pivot.rotation_degrees.lerp(target_rot, clampf(delta * 13.0, 0.0, 1.0))
 
 	var spread_deg := (current_weapon.ads_spread_deg if is_ads else current_weapon.hip_spread_deg) + _bloom_deg + speed_ratio * (0.4 if is_ads else 2.2)
 	EventBus.crosshair_spread_changed.emit(clampf(8.0 + spread_deg * 5.2, 8.0, 56.0), is_ads)

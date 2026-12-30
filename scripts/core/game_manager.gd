@@ -7,6 +7,8 @@ const MISSION_PATHS: Array[String] = [
 	"res://data/missions/mission_01_daybreak.tres",
 	"res://data/missions/mission_02_ironclad.tres",
 	"res://data/missions/mission_03_blackout.tres",
+	"res://data/missions/mission_04_sandstorm.tres",
+	"res://data/missions/mission_05_frostbite.tres",
 ]
 
 var missions: Array[Resource] = []

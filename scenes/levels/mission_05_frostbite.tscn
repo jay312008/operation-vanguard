@@ -1,0 +1,400 @@
+[gd_scene load_steps=23 format=3]
+
+[ext_resource type="Script" path="res://scripts/mission/level_builder_base.gd" id="1_lb"]
+[ext_resource type="Script" path="res://scripts/mission/mission_controller.gd" id="2_mc"]
+[ext_resource type="Script" path="res://scripts/mission/objective_target.gd" id="3_ot"]
+[ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="4_player"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/enemy_soldier.tscn" id="5_enemy"]
+[ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="6_hud"]
+[ext_resource type="PackedScene" path="res://scenes/ui/pause_menu.tscn" id="7_pause"]
+[ext_resource type="PackedScene" path="res://scenes/ui/mission_end_screen.tscn" id="8_end"]
+[ext_resource type="PackedScene" path="res://scenes/combat/explosive_barrel.tscn" id="9_barrel"]
+[ext_resource type="PackedScene" path="res://scenes/combat/ammo_pickup.tscn" id="10_pickup"]
+[ext_resource type="Texture2D" path="res://assets/environment/textures/concrete_dark.png" id="11_cdark"]
+[ext_resource type="Texture2D" path="res://assets/environment/textures/hazard_orange.png" id="12_horange"]
+[ext_resource type="Texture2D" path="res://assets/environment/textures/concrete_light.png" id="13_clight"]
+[ext_resource type="PackedScene" path="res://assets/environment/models/Building4.glb" id="14_b4"]
+[ext_resource type="PackedScene" path="res://assets/environment/models/4Story_Mat.glb" id="15_4s"]
+[ext_resource type="PackedScene" path="res://assets/environment/models/2Story_Columns_Mat.glb" id="16_2c"]
+[ext_resource type="PackedScene" path="res://assets/environment/models/Tank2.glb" id="17_t2"]
+[ext_resource type="PackedScene" path="res://assets/environment/models/WatchTower_SecondAge_Level2.glb" id="18_tower"]
+[ext_resource type="PackedScene" path="res://assets/environment/models/Crate.glb" id="19_crate"]
+[ext_resource type="PackedScene" path="res://assets/environment/models/Crate_Stack1.glb" id="20_cs1"]
+[ext_resource type="PackedScene" path="res://assets/environment/models/Crate_Stack2.glb" id="21_cs2"]
+[ext_resource type="PackedScene" path="res://assets/environment/models/Radio.glb" id="22_radio"]
+
+[sub_resource type="ProceduralSkyMaterial" id="SkyMat_dusk"]
+sky_top_color = Color(0.2, 0.22, 0.36, 1)
+sky_horizon_color = Color(0.92, 0.48, 0.24, 1)
+ground_bottom_color = Color(0.14, 0.12, 0.1, 1)
+ground_horizon_color = Color(0.55, 0.34, 0.22, 1)
+
+[sub_resource type="Sky" id="Sky_dusk"]
+sky_material = SubResource("SkyMat_dusk")
+
+[sub_resource type="Environment" id="Environment_dusk"]
+background_mode = 2
+sky = SubResource("Sky_dusk")
+ambient_light_source = 3
+ambient_light_color = Color(0.92, 0.62, 0.42, 1)
+ambient_light_energy = 0.48
+tonemap_mode = 2
+fog_enabled = true
+fog_light_color = Color(0.76, 0.46, 0.28, 1)
+fog_density = 0.0068
+glow_enabled = true
+glow_intensity = 0.45
+
+[sub_resource type="StandardMaterial3D" id="Mat_floor"]
+albedo_texture = ExtResource("11_cdark")
+uv1_scale = Vector3(26, 26, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="Mat_wall"]
+albedo_texture = ExtResource("13_clight")
+uv1_scale = Vector3(18, 2, 1)
+roughness = 0.85
+
+[sub_resource type="StandardMaterial3D" id="Mat_hazard"]
+albedo_texture = ExtResource("12_horange")
+uv1_scale = Vector3(4, 2, 1)
+roughness = 0.78
+
+[sub_resource type="StandardMaterial3D" id="Mat_extract"]
+albedo_color = Color(0.18, 0.95, 0.42, 0.55)
+transparency = 1
+emission_enabled = true
+emission = Color(0.18, 0.95, 0.42, 1)
+emission_energy_multiplier = 2.0
+
+[sub_resource type="NavigationMesh" id="NavMesh_m2"]
+cell_size = 0.4
+agent_radius = 0.45
+agent_height = 1.8
+
+[sub_resource type="BoxShape3D" id="BoxShape_term"]
+size = Vector3(2.2, 2.2, 2.2)
+
+[sub_resource type="CylinderShape3D" id="CylShape_extract"]
+height = 3.0
+radius = 3.6
+
+[sub_resource type="CylinderMesh" id="CylMesh_extract"]
+material = SubResource("Mat_extract")
+top_radius = 3.4
+bottom_radius = 3.4
+height = 0.12
+
+[node name="Mission05Frostbite" type="Node3D"]
+script = ExtResource("1_lb")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_dusk")
+
+[node name="SunLight" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866025, 0.15, -0.477, 0, 0.954, 0.3, 0.5, -0.26, 0.826, 0, 26, 0)
+light_color = Color(1, 0.68, 0.38, 1)
+light_energy = 1.65
+shadow_enabled = true
+directional_shadow_max_distance = 120.0
+
+[node name="NavigationRegion3D" type="NavigationRegion3D" parent="."]
+navigation_mesh = SubResource("NavMesh_m2")
+
+[node name="Arena" type="Node3D" parent="NavigationRegion3D"]
+
+[node name="Floor" type="CSGBox3D" parent="NavigationRegion3D/Arena"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, -18)
+use_collision = true
+size = Vector3(92, 1, 112)
+material = SubResource("Mat_floor")
+
+[node name="WallNorth" type="CSGBox3D" parent="NavigationRegion3D/Arena"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.5, -74)
+use_collision = true
+size = Vector3(94, 9, 2)
+material = SubResource("Mat_wall")
+
+[node name="WallSouth" type="CSGBox3D" parent="NavigationRegion3D/Arena"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.5, 38)
+use_collision = true
+size = Vector3(94, 9, 2)
+material = SubResource("Mat_wall")
+
+[node name="WallEast" type="CSGBox3D" parent="NavigationRegion3D/Arena"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 46, 4.5, -18)
+use_collision = true
+size = Vector3(2, 9, 112)
+material = SubResource("Mat_wall")
+
+[node name="WallWest" type="CSGBox3D" parent="NavigationRegion3D/Arena"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -46, 4.5, -18)
+use_collision = true
+size = Vector3(2, 9, 112)
+material = SubResource("Mat_wall")
+
+[node name="ShippingLane1" type="CSGBox3D" parent="NavigationRegion3D/Arena"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12, 1.8, 10)
+use_collision = true
+size = Vector3(4, 3.6, 14)
+material = SubResource("Mat_hazard")
+
+[node name="ShippingLane2" type="CSGBox3D" parent="NavigationRegion3D/Arena"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14, 1.8, 4)
+use_collision = true
+size = Vector3(4, 3.6, 14)
+material = SubResource("Mat_hazard")
+
+[node name="DividerMid" type="CSGBox3D" parent="NavigationRegion3D/Arena"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.7, -8)
+use_collision = true
+size = Vector3(11, 1.4, 1.2)
+material = SubResource("Mat_wall")
+
+[node name="WarehouseWallW" type="CSGBox3D" parent="NavigationRegion3D/Arena"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -20, 2.2, -36)
+use_collision = true
+size = Vector3(22, 4.4, 1.4)
+material = SubResource("Mat_wall")
+
+[node name="WarehouseWallE" type="CSGBox3D" parent="NavigationRegion3D/Arena"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20, 2.2, -36)
+use_collision = true
+size = Vector3(22, 4.4, 1.4)
+material = SubResource("Mat_wall")
+
+[node name="Catwalk" type="CSGBox3D" parent="NavigationRegion3D/Arena"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.2, -48)
+use_collision = true
+size = Vector3(36, 0.6, 5)
+material = SubResource("Mat_hazard")
+
+[node name="WorldProps" type="Node3D" parent="."]
+
+[node name="Warehouse4Story" parent="WorldProps" instance=ExtResource("15_4s")]
+transform = Transform3D(3.0, 0, 0, 0, 3.0, 0, 0, 0, 3.0, -32, 0, -56)
+
+[node name="DepotEast" parent="WorldProps" instance=ExtResource("14_b4")]
+transform = Transform3D(2.1, 0, 0, 0, 2.1, 0, 0, 0, 2.1, 30, 0, -52)
+
+[node name="ColumnsBuilding" parent="WorldProps" instance=ExtResource("16_2c")]
+transform = Transform3D(0, 0, 3.0, 0, 3.0, 0, -3.0, 0, 0, -34, 0, -16)
+
+[node name="WatchTower1" parent="WorldProps" instance=ExtResource("18_tower")]
+transform = Transform3D(6.0, 0, 0, 0, 6.0, 0, 0, 0, 6.0, 28, 0, -12)
+
+[node name="ArmoredTank" parent="WorldProps" instance=ExtResource("17_t2")]
+transform = Transform3D(0.42, 0, 0, 0, 0.42, 0, 0, 0, 0.42, 0, 0, -24)
+
+[node name="CrateStackA" parent="WorldProps" instance=ExtResource("20_cs1")]
+transform = Transform3D(12, 0, 0, 0, 12, 0, 0, 0, 12, -22, 0, 6)
+
+[node name="CrateStackB" parent="WorldProps" instance=ExtResource("21_cs2")]
+transform = Transform3D(11, 0, 0, 0, 11, 0, 0, 0, 11, 6, 0, 14)
+
+[node name="CrateStackC" parent="WorldProps" instance=ExtResource("20_cs1")]
+transform = Transform3D(12, 0, 0, 0, 12, 0, 0, 0, 12, 16, 0, -22)
+
+[node name="CrateSmall1" parent="WorldProps" instance=ExtResource("19_crate")]
+transform = Transform3D(14, 0, 0, 0, 14, 0, 0, 0, 14, -4, 0, 18)
+
+[node name="CrateSmall2" parent="WorldProps" instance=ExtResource("19_crate")]
+transform = Transform3D(14, 0, 0, 0, 14, 0, 0, 0, 14, -14, 0, -26)
+
+[node name="ExplosiveBarrel1" parent="." instance=ExtResource("9_barrel")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 0, 6)
+
+[node name="ExplosiveBarrel2" parent="." instance=ExtResource("9_barrel")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 0, -4)
+
+[node name="ExplosiveBarrel3" parent="." instance=ExtResource("9_barrel")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8, 0, -40)
+
+[node name="ExplosiveBarrel4" parent="." instance=ExtResource("9_barrel")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 0, -44)
+
+[node name="AmmoPickup1" parent="." instance=ExtResource("10_pickup")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 22)
+
+[node name="AmmoPickup2" parent="." instance=ExtResource("10_pickup")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -24, 0, -18)
+
+[node name="AmmoPickup3" parent="." instance=ExtResource("10_pickup")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20, 0, -44)
+
+[node name="Player" parent="." instance=ExtResource("4_player")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 30)
+
+[node name="InitialEnemies" type="Node3D" parent="."]
+
+[node name="GuardA1" parent="InitialEnemies" instance=ExtResource("5_enemy")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 0.1, 2)
+display_name = "DEPOT GUARD"
+
+[node name="GuardA2" parent="InitialEnemies" instance=ExtResource("5_enemy")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 0.1, -2)
+display_name = "DEPOT GUARD"
+
+[node name="GuardA3" parent="InitialEnemies" instance=ExtResource("5_enemy")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -20, 0.1, -6)
+archetype = 1
+display_name = "YARD RUSHER"
+
+[node name="GuardA4" parent="InitialEnemies" instance=ExtResource("5_enemy")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 22, 0.1, -14)
+display_name = "DEPOT RIFLEMAN"
+
+[node name="GuardB1" parent="InitialEnemies" instance=ExtResource("5_enemy")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12, 0.1, -44)
+display_name = "WAREHOUSE GUARD"
+
+[node name="GuardB2" parent="InitialEnemies" instance=ExtResource("5_enemy")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 0.1, -46)
+display_name = "WAREHOUSE GUARD"
+
+[node name="GuardB3" parent="InitialEnemies" instance=ExtResource("5_enemy")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, -40)
+archetype = 1
+display_name = "HEAVY RUSHER"
+
+[node name="GuardB4" parent="InitialEnemies" instance=ExtResource("5_enemy")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 22, 0.1, -44)
+display_name = "DOCK RIFLEMAN"
+
+[node name="WaveSpawns" type="Node3D" parent="."]
+
+[node name="Flank1" type="Marker3D" parent="WaveSpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -30, 0.2, -26)
+
+[node name="Flank2" type="Marker3D" parent="WaveSpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 30, 0.2, -28)
+
+[node name="Flank3" type="Marker3D" parent="WaveSpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, -56)
+
+[node name="BossSpawn" type="Marker3D" parent="WaveSpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, -58)
+
+[node name="BossGuard1" type="Marker3D" parent="WaveSpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8, 0.2, -56)
+
+[node name="BossGuard2" type="Marker3D" parent="WaveSpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 0.2, -56)
+
+[node name="Objectives" type="Node3D" parent="."]
+
+[node name="IntelA" type="Area3D" parent="Objectives"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -18, 0, -12)
+script = ExtResource("3_ot")
+objective_id = "m2_intel_a"
+objective_type = 0
+display_prompt = "[HOLD E] HACK INTEL TERMINAL A"
+hold_duration = 1.5
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Objectives/IntelA"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 0)
+shape = SubResource("BoxShape_term")
+
+[node name="RadioModel" parent="Objectives/IntelA" instance=ExtResource("22_radio")]
+transform = Transform3D(0.95, 0, 0, 0, 0.95, 0, 0, 0, 0.95, 0, 0, 0)
+
+[node name="IntelB" type="Area3D" parent="Objectives"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16, 0, -48)
+script = ExtResource("3_ot")
+objective_id = "m2_intel_b"
+objective_type = 0
+display_prompt = "[HOLD E] HACK INTEL TERMINAL B"
+hold_duration = 1.5
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Objectives/IntelB"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 0)
+shape = SubResource("BoxShape_term")
+
+[node name="RadioModel" parent="Objectives/IntelB" instance=ExtResource("22_radio")]
+transform = Transform3D(0.95, 0, 0, 0, 0.95, 0, 0, 0, 0.95, 0, 0, 0)
+
+[node name="ExtractionZone" type="Area3D" parent="Objectives"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -66)
+script = ExtResource("3_ot")
+objective_id = "m2_extract"
+objective_type = 2
+display_prompt = "REACH EXTRACTION"
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Objectives/ExtractionZone"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
+shape = SubResource("CylShape_extract")
+
+[node name="FlareRing" type="MeshInstance3D" parent="Objectives/ExtractionZone"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.08, 0)
+mesh = SubResource("CylMesh_extract")
+
+[node name="MissionController" type="Node" parent="."]
+script = ExtResource("2_mc")
+mission_title = "OP IRONCLAD"
+opening_radio_callsign = "OVERLORD"
+opening_radio_text = "Breach the shipping yard and hack Intel Terminal A on the west lane."
+stages = [{
+"subtitle": "Hold [E] at west yard terminal",
+"target_path": "../Objectives/IntelA",
+"title": "HACK INTEL TERMINAL A",
+"type": "COMPLETE_TARGET"
+}, {
+"callsign": "OVERLORD",
+"radio": "Terminal A synced. Rushers incoming! Push to Terminal B in the north warehouse.",
+"spawn_wave": [{
+"archetype": 1,
+"group": "m2_rush",
+"marker": "../WaveSpawns/Flank1",
+"name": "FLANK RUSHER"
+}, {
+"archetype": 1,
+"group": "m2_rush",
+"marker": "../WaveSpawns/Flank2",
+"name": "FLANK RUSHER"
+}, {
+"archetype": 1,
+"group": "m2_rush",
+"marker": "../WaveSpawns/Flank3",
+"name": "WAREHOUSE RUSHER"
+}],
+"subtitle": "Hold [E] at north warehouse terminal",
+"target_path": "../Objectives/IntelB",
+"title": "HACK INTEL TERMINAL B",
+"type": "COMPLETE_TARGET"
+}, {
+"callsign": "OVERLORD",
+"enemy_group": "m2_boss",
+"radio": "Heavy armor moving in! Take down the Ironclad Commander!",
+"spawn_wave": [{
+"archetype": 2,
+"group": "m2_boss",
+"marker": "../WaveSpawns/BossSpawn",
+"name": "IRONCLAD COMMANDER"
+}, {
+"archetype": 0,
+"group": "m2_boss",
+"marker": "../WaveSpawns/BossGuard1",
+"name": "ESCORT RIFLEMAN"
+}, {
+"archetype": 0,
+"group": "m2_boss",
+"marker": "../WaveSpawns/BossGuard2",
+"name": "ESCORT RIFLEMAN"
+}],
+"subtitle": "Defeat the Commander and escort squad",
+"title": "ELIMINATE IRONCLAD COMMANDER",
+"type": "ELIMINATE_GROUP"
+}, {
+"callsign": "OVERLORD",
+"radio": "Commander down! Proceed to extraction at the north dock.",
+"subtitle": "Enter the green extraction ring",
+"target_path": "../Objectives/ExtractionZone",
+"title": "REACH EXTRACTION",
+"type": "REACH_EXTRACTION"
+}]
+
+[node name="HUD" parent="." instance=ExtResource("6_hud")]
+
+[node name="PauseMenu" parent="." instance=ExtResource("7_pause")]
+
+[node name="MissionEndScreen" parent="." instance=ExtResource("8_end")]

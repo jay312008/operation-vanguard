@@ -71,6 +71,8 @@ func _ready() -> void:
 	health = max_health
 	collision_layer = CollisionLayers.PLAYER
 	collision_mask = CollisionLayers.WORLD | CollisionLayers.ENEMY
+	floor_max_angle = deg_to_rad(55.0)
+	floor_snap_length = 0.28
 	add_to_group("player")
 	if nvg_light:
 		nvg_light.light_energy = 0.0
@@ -396,6 +398,9 @@ func _handle_movement(delta: float) -> void:
 			touch_crouch_toggle = false
 			AudioManager.play_ui("footstep_jump", -4.0, 0.06, "SFX")
 
+	if is_on_floor() and move_dir.length_squared() > 0.04 and not is_sliding:
+		_try_step_up_stair(move_dir)
+
 	_prev_vel_y = velocity.y
 	move_and_slide()
 
@@ -442,6 +447,35 @@ func _update_third_person_visuals(delta: float) -> void:
 			if not _body_ap.is_playing() or _body_ap.current_animation != clip:
 				_body_ap.play(clip, 0.12)
 			_body_ap.speed_scale = clampf(flat_spd / 4.0, 0.72, 1.55) if flat_spd > 0.15 else 1.0
+
+
+func _try_step_up_stair(move_dir: Vector3) -> void:
+	if not is_inside_tree():
+		return
+	var space := get_world_3d().direct_space_state
+	var dir := Vector3(move_dir.x, 0.0, move_dir.z).normalized()
+	# Raycast at shin height (0.14m): if blocked by a stair riser, check if 0.50m above is clear
+	var low_from := global_position + Vector3.UP * 0.14
+	var q_low := PhysicsRayQueryParameters3D.create(low_from, low_from + dir * 0.62, CollisionLayers.WORLD)
+	q_low.exclude = [get_rid()]
+	if space.intersect_ray(q_low).is_empty():
+		return
+	var high_from := global_position + Vector3.UP * 0.52
+	var q_high := PhysicsRayQueryParameters3D.create(high_from, high_from + dir * 0.72, CollisionLayers.WORLD)
+	q_high.exclude = [get_rid()]
+	if not space.intersect_ray(q_high).is_empty():
+		return
+	# Find the exact top surface of the stair tread
+	var down_from := global_position + dir * 0.56 + Vector3.UP * 0.54
+	var down_to := global_position + dir * 0.56 + Vector3.UP * 0.04
+	var q_down := PhysicsRayQueryParameters3D.create(down_from, down_to, CollisionLayers.WORLD)
+	q_down.exclude = [get_rid()]
+	var hit := space.intersect_ray(q_down)
+	if hit.is_empty():
+		return
+	var step_h: float = (hit["position"] as Vector3).y - global_position.y
+	if step_h > 0.04 and step_h <= 0.44:
+		global_position.y += step_h + 0.02
 
 
 func _can_stand() -> bool:

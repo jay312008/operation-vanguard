@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="MissionData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/mission_data.gd" id="1_md"]
+
+[resource]
+script = ExtResource("1_md")
+mission_id = "m04_sandstorm"
+codename = "OP SANDSTORM"
+location = "DESERT COMPOUND"
+time_of_day = "AMBER DUSK"
+briefing = "A heavily fortified desert convoy stronghold blocks the northern highway. Breach the outer compounds, use the sniper overwatch house, destroy the relay, and fight to extraction."
+scene_path = "res://scenes/levels/mission_04_sandstorm.tscn"
+par_time_sec = 210.0

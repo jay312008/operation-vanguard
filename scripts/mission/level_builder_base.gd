@@ -29,6 +29,32 @@ func _ready() -> void:
 
 	_ensure_world_collision_layers(self)
 	_clamp_enemies_to_playable_arena()
+	_build_env_props_and_weather()
+
+
+func _mission_key() -> String:
+	var s := name.to_lower()
+	if "02" in s or "ironclad" in s:
+		return "m02"
+	if "03" in s or "blackout" in s:
+		return "m03"
+	if "04" in s or "sandstorm" in s:
+		return "m04"
+	if "05" in s or "frostbite" in s:
+		return "m05"
+	return "m01"
+
+
+func _build_env_props_and_weather() -> void:
+	var key := _mission_key()
+	var props := EnvProps.new()
+	add_child(props)
+	props.build(key, self)
+	var we := find_child("WorldEnvironment", true, false) as WorldEnvironment
+	var env: Environment = we.environment if we else null
+	var weather := WeatherSystem.new()
+	add_child(weather)
+	weather.build(key, props, env)
 
 
 func _clear_old_grey_box_arena() -> void:
@@ -78,10 +104,10 @@ func _make_pbr_mat(prefix: String, uv_scale: Vector3, tint: Color = Color.WHITE)
 
 func _upgrade_ground_pbr() -> void:
 	var scene_name := name.to_lower()
-	var is_coverfire := "ironclad" in scene_name or "02" in scene_name or "blackout" in scene_name or "03" in scene_name
+	var is_coverfire := "ironclad" in scene_name or "02" in scene_name or "blackout" in scene_name or "03" in scene_name or "frostbite" in scene_name or "05" in scene_name
 	var prefix := "concrete_floor" if is_coverfire else "desert_dirt"
 	var tint := Color(0.84, 0.88, 0.94) if is_coverfire else Color(0.95, 0.90, 0.82)
-	var ground_mat := _make_pbr_mat(prefix, Vector3(22.0, 22.0, 1.0), tint)
+	var ground_mat := _make_pbr_mat(prefix, Vector3(32.0, 32.0, 1.0), tint)
 	_apply_ground_recursive(self, ground_mat)
 
 
@@ -103,62 +129,96 @@ func _build_mission_specific_environment() -> void:
 	var scene_name := name.to_lower()
 	var is_m2 := "ironclad" in scene_name or "02" in scene_name
 	var is_m3 := "blackout" in scene_name or "03" in scene_name
+	var is_m4 := "sandstorm" in scene_name or "04" in scene_name
+	var is_m5 := "frostbite" in scene_name or "05" in scene_name
 
 	var holder := Node3D.new()
 	holder.name = "UserDriveWarzoneMap"
 	add_child(holder)
 
-	if is_m2 or is_m3:
-		# MISSION 2 & 3: Completely different location — User's CoverFire Snowy Mountain Industrial Military Base!
+	# Clear any leftover old CSG ground size limits by widening the floor to 180x180m!
+	_widen_ground_floor(self)
+
+	if is_m2 or is_m3 or is_m5:
+		# MISSIONS 2, 3, 5: Spacious CoverFire Snowy Mountain Industrial Base (scaled 0.62x for wide open yards & tall doorways!)
 		var cf_path := "res://assets/user_drive/coverfire_firing_industry_lowpoly.glb"
 		if ResourceLoader.exists(cf_path):
 			var cf_ps := load(cf_path) as PackedScene
 			if cf_ps:
 				var cf := cf_ps.instantiate() as Node3D
 				if cf:
-					# Scale & position so the central snowy industrial base opens directly onto the catwalk & mountain vista!
-					cf.scale = Vector3.ONE * 0.45
-					cf.position = Vector3(0.0, -3.2, -8.0)
-					cf.rotation_degrees.y = 90.0 if is_m3 else 95.0
+					cf.scale = Vector3.ONE * 0.62
+					cf.position = Vector3(0.0, -4.4, -18.0)
+					cf.rotation_degrees.y = 90.0 if is_m3 else (180.0 if is_m5 else 95.0)
 					holder.add_child(cf)
-		# Add tactical crates/ammo/barriers in the industrial yard
 		_spawn_tactical_cover_cluster(holder, [
-			[Vector3(-6.0, 0.0, 18.0), 12.0],
-			[Vector3(7.0, 0.0, 14.0), -20.0],
-			[Vector3(-4.0, 0.0, 2.0), 35.0],
-			[Vector3(8.5, 0.0, -10.0), -15.0],
+			[Vector3(-9.0, 0.0, 14.0), 15.0],
+			[Vector3(9.5, 0.0, 10.0), -20.0],
+			[Vector3(-7.0, 0.0, -6.0), 35.0],
+			[Vector3(10.0, 0.0, -18.0), -15.0],
+			[Vector3(-10.0, 0.0, -34.0), 22.0],
 		])
 	else:
-		# MISSION 1: Desert Call of Duty 4 Backlot Urban Warzone Street (8 Backlot buildings — zero old grey boxes!)
+		# MISSIONS 1 & 4: Wide Desert CoD 4 Backlot Urban Compound
+		# Each Backlot building is centered via a pivot and scaled to 0.044 (~20.7m x 20.7m with tall 2.8m enterable doorways!).
+		# Placed along a WIDE 30m-wide central boulevard + open side backyards with ZERO overlapping buildings and ZERO blocked objectives!
 		var backlot_path := "res://assets/user_drive/cod_4_backlot_building.glb"
 		if ResourceLoader.exists(backlot_path):
 			var bk_ps := load(backlot_path) as PackedScene
 			if bk_ps:
-				for spec in [
-					[Vector3(-19.0, 0.0, 16.0), 0.0, 0.032],
-					[Vector3(19.0, 0.0, 12.0), 180.0, 0.032],
-					[Vector3(-21.0, 0.0, -4.0), 90.0, 0.034],
-					[Vector3(21.0, 0.0, -8.0), -90.0, 0.034],
-					[Vector3(-14.0, 0.0, -24.0), 0.0, 0.032],
-					[Vector3(14.0, 0.0, -26.0), 180.0, 0.032],
-					[Vector3(-34.0, 0.0, -14.0), 90.0, 0.036],
-					[Vector3(34.0, 0.0, 2.0), -90.0, 0.036],
-				]:
+				var sc := 0.044
+				var specs := [
+					# West side compounds (center x = -28, spans x = -38..-18 -> leaves wide 36m central street!)
+					[Vector3(-28.0, 0.0, 12.0), 0.0],
+					[Vector3(-29.0, 0.0, -18.0), 90.0],
+					[Vector3(-28.0, 0.0, -48.0), 0.0],
+					# East side compounds (center x = +28, spans x = +18..+38 -> ZERO overlap anywhere!)
+					[Vector3(28.0, 0.0, 12.0), 180.0],
+					[Vector3(29.0, 0.0, -18.0), -90.0],
+					[Vector3(28.0, 0.0, -48.0), 180.0],
+				] if not is_m4 else [
+					# Mission 4 (OP SANDSTORM): Even wider desert fortress compound with staggered flanks!
+					[Vector3(-30.0, 0.0, 16.0), 90.0],
+					[Vector3(30.0, 0.0, 14.0), -90.0],
+					[Vector3(-32.0, 0.0, -16.0), 0.0],
+					[Vector3(32.0, 0.0, -18.0), 180.0],
+					[Vector3(-26.0, 0.0, -50.0), 90.0],
+					[Vector3(26.0, 0.0, -50.0), -90.0],
+				]
+				for spec in specs:
+					var pivot := Node3D.new()
+					pivot.name = "BacklotBuilding"
+					pivot.position = spec[0]
+					pivot.rotation_degrees.y = float(spec[1])
 					var inst := bk_ps.instantiate() as Node3D
 					if inst:
-						inst.position = spec[0]
-						inst.rotation_degrees.y = float(spec[1])
-						inst.scale = Vector3.ONE * float(spec[2])
-						holder.add_child(inst)
+						inst.scale = Vector3.ONE * sc
+						# Center the corner-pivoted Backlot mesh (local center ~ 224, 224)
+						inst.position = Vector3(-224.0 * sc, 0.0, -224.0 * sc)
+						pivot.add_child(inst)
+						holder.add_child(pivot)
+		# Add an enterable 2-story tactical Command House with interior stairs & roof sandbag overwatch in the open north-west flank!
+		_build_enterable_tactical_house(Vector3(-12.0, 0.0, -6.0) if is_m4 else Vector3(11.0, 0.0, -4.0))
+		# Clean waist-high tactical cover clusters along the open boulevard (never blocking doors or objectives!)
 		_spawn_tactical_cover_cluster(holder, [
-			[Vector3(-6.5, 0.0, 18.0), 18.0],
-			[Vector3(6.0, 0.0, 15.0), -22.0],
-			[Vector3(-3.0, 0.0, 3.0), 40.0],
-			[Vector3(7.5, 0.0, -7.0), -12.0],
-			[Vector3(-8.0, 0.0, -12.0), 25.0],
+			[Vector3(-7.5, 0.0, 16.0), 15.0],
+			[Vector3(7.5, 0.0, 13.0), -18.0],
+			[Vector3(-6.5, 0.0, -16.0), 30.0],
+			[Vector3(7.0, 0.0, -24.0), -25.0],
+			[Vector3(-6.0, 0.0, -38.0), 12.0],
 		])
 
 	_add_static_colliders_recursive(holder)
+
+
+func _widen_ground_floor(node: Node) -> void:
+	var lname := node.name.to_lower()
+	if lname == "ground" or lname == "floor" or lname == "groundmesh":
+		if node is CSGBox3D:
+			var b := node as CSGBox3D
+			b.size = Vector3(maxf(b.size.x, 180.0), b.size.y, maxf(b.size.z, 180.0))
+	for c in node.get_children():
+		_widen_ground_floor(c)
 
 
 func _spawn_tactical_cover_cluster(holder: Node3D, spots: Array) -> void:
@@ -171,20 +231,24 @@ func _spawn_tactical_cover_cluster(holder: Node3D, spots: Array) -> void:
 		var rot: float = float(spots[i][1])
 		if cp_ps:
 			var c := cp_ps.instantiate() as Node3D
+			c.name = "CoverCrate_%d" % i
 			c.position = pos
 			c.rotation_degrees.y = rot
 			holder.add_child(c)
 		if am_ps and i < 2:
 			var a := am_ps.instantiate() as Node3D
-			a.position = pos + Vector3(1.6, 0.0, 0.8)
+			a.name = "AmmoCover_%d" % i
+			a.position = pos + Vector3(1.9, 0.0, 0.9)
 			a.rotation_degrees.y = rot + 30.0
 			holder.add_child(a)
 
 
 func _enhance_atmosphere_and_lighting() -> void:
-	var scene_name := name.to_lower()
-	var is_night := "blackout" in scene_name or "03" in scene_name
-	var is_sunset := "ironclad" in scene_name or "02" in scene_name
+	var key := _mission_key()
+	var is_night := key == "m03"
+	var is_sunset := key == "m02"
+	var is_sandstorm := key == "m04"
+	var is_frostbite := key == "m05"
 
 	# Upgrade WorldEnvironment with REAL scanned Poly Haven HDRI skies + ACES Filmic tonemapping
 	var we := find_child("WorldEnvironment", true, false) as WorldEnvironment
@@ -196,14 +260,21 @@ func _enhance_atmosphere_and_lighting() -> void:
 	var hdr_path := "res://assets/environment/skybox/sky_day.hdr"
 	if is_night:
 		hdr_path = "res://assets/environment/skybox/sky_night.hdr"
-	elif is_sunset:
+	elif is_sunset or is_sandstorm:
 		hdr_path = "res://assets/environment/skybox/sky_sunset.hdr"
 
 	var sky := Sky.new()
 	if ResourceLoader.exists(hdr_path):
 		var psky := PanoramaSkyMaterial.new()
 		psky.panorama = load(hdr_path) as Texture2D
-		psky.energy_multiplier = 0.85 if not is_night else 0.55
+		if is_night:
+			psky.energy_multiplier = 0.55
+		elif is_frostbite:
+			psky.energy_multiplier = 0.62
+		elif is_sandstorm:
+			psky.energy_multiplier = 0.78
+		else:
+			psky.energy_multiplier = 0.85
 		sky.sky_material = psky
 	else:
 		sky.sky_material = ProceduralSkyMaterial.new()
@@ -219,9 +290,30 @@ func _enhance_atmosphere_and_lighting() -> void:
 	env.sdfgi_enabled = false
 	env.glow_enabled = false
 	env.fog_enabled = true
-	env.fog_sky_affect = 0.0
-	env.fog_light_color = Color(0.08, 0.12, 0.16) if is_night else (Color(0.76, 0.54, 0.36) if is_sunset else Color(0.74, 0.71, 0.65))
-	env.fog_density = 0.006 if is_night else 0.0028
+	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
+	if is_sandstorm:
+		env.fog_sky_affect = 0.65
+		env.fog_light_color = Color(0.76, 0.52, 0.26)
+		env.fog_density = 0.028
+	elif is_frostbite:
+		env.fog_sky_affect = 0.45
+		env.fog_light_color = Color(0.62, 0.72, 0.84)
+		env.fog_density = 0.011
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		env.ambient_light_color = Color(0.55, 0.66, 0.80)
+		env.ambient_light_energy = 0.65
+	elif is_night:
+		env.fog_sky_affect = 0.0
+		env.fog_light_color = Color(0.08, 0.12, 0.16)
+		env.fog_density = 0.006
+	elif is_sunset:
+		env.fog_sky_affect = 0.15
+		env.fog_light_color = Color(0.76, 0.54, 0.36)
+		env.fog_density = 0.0055
+	else:
+		env.fog_sky_affect = 0.0
+		env.fog_light_color = Color(0.74, 0.71, 0.65)
+		env.fog_density = 0.0028
 	we.environment = env
 
 	var sun := find_child("DirectionalLight3D", true, false) as DirectionalLight3D
@@ -237,6 +329,12 @@ func _enhance_atmosphere_and_lighting() -> void:
 		if is_night:
 			sun.light_color = Color(0.58, 0.72, 0.92)
 			sun.light_energy = 0.65
+		elif is_sandstorm:
+			sun.light_color = Color(0.96, 0.66, 0.34)
+			sun.light_energy = 1.05
+		elif is_frostbite:
+			sun.light_color = Color(0.78, 0.88, 1.0)
+			sun.light_energy = 0.88
 		elif is_sunset:
 			sun.light_color = Color(1.0, 0.74, 0.48)
 			sun.light_energy = 1.25
@@ -394,10 +492,8 @@ func _add_fast_box_colliders(node: Node, spawn_pos: Vector3) -> int:
 					and world_center.y - world_sz.y * 0.5 < spawn_pos.y + 2.0
 					and world_center.y + world_sz.y * 0.5 > spawn_pos.y - 0.5
 				)
-				if max_d >= 0.35 and world_sz.y >= 0.30:
-					# Count mesh triangles: low-poly architectural meshes (doors, rooms, walls <= 3500 tris)
-					# get exact trimesh colliders so EVERY doorway, interior, and courtyard stays 100% enterable!
-					# Small solid cover props (crates/ammo <= 3.5m) get fast BoxShape3D colliders.
+				if max_d >= 0.30 and world_sz.y >= 0.25:
+					var is_solid_prop := _is_inside_solid_cover_prop(mi)
 					var tri_count := 0
 					for s in range(mi.mesh.get_surface_count()):
 						var arr := mi.mesh.surface_get_arrays(s)
@@ -408,7 +504,7 @@ func _add_fast_box_colliders(node: Node, spawn_pos: Vector3) -> int:
 					body.collision_layer = CollisionLayers.WORLD
 					body.collision_mask = 0
 					var col := CollisionShape3D.new()
-					if max_d <= 3.5 and not overlaps_spawn:
+					if is_solid_prop and max_d <= 4.0 and not overlaps_spawn:
 						var box := BoxShape3D.new()
 						box.size = local_sz
 						col.shape = box
@@ -416,9 +512,9 @@ func _add_fast_box_colliders(node: Node, spawn_pos: Vector3) -> int:
 						body.add_child(col)
 						mi.add_child(body)
 						added += 1
-					elif tri_count > 0 and tri_count <= 3500 and max_d <= 45.0:
-						var trimesh := mi.mesh.create_trimesh_shape()
-						col.shape = trimesh
+					elif tri_count > 0 and tri_count <= 3500 and max_d <= 55.0:
+						# Exact trimesh for ALL building walls, doorways, rooms, and stairs so EVERY door & stair is 100% open!
+						col.shape = mi.mesh.create_trimesh_shape()
 						body.add_child(col)
 						mi.add_child(body)
 						added += 1
@@ -432,13 +528,24 @@ func _add_fast_box_colliders(node: Node, spawn_pos: Vector3) -> int:
 	return added
 
 
+func _is_inside_solid_cover_prop(n: Node) -> bool:
+	var p := n
+	while p != null:
+		var nm := p.name
+		if nm.begins_with("CoverCrate") or nm.begins_with("AmmoCover") or nm == "WorldProps":
+			return true
+		if nm == "BacklotBuilding" or nm == "UserDriveWarzoneMap":
+			return false
+		p = p.get_parent()
+	return false
+
+
 func _clamp_enemies_to_playable_arena() -> void:
-	# Keep all enemies inside the playable combat courtyard so none spawn behind outer walls or on snow slopes
 	var scene_name := name.to_lower()
-	var is_coverfire := "ironclad" in scene_name or "02" in scene_name or "blackout" in scene_name or "03" in scene_name
-	var max_x := 22.0 if is_coverfire else 26.0
-	var min_z := -24.0 if is_coverfire else -26.0
-	var max_z := 20.0 if is_coverfire else 20.0
+	var is_coverfire := "ironclad" in scene_name or "02" in scene_name or "blackout" in scene_name or "03" in scene_name or "frostbite" in scene_name or "05" in scene_name
+	var max_x := 22.0 if is_coverfire else 16.0
+	var min_z := -44.0 if is_coverfire else -44.0
+	var max_z := 20.0
 	for e in get_tree().get_nodes_in_group("enemies"):
 		if e is Node3D:
 			var n3 := e as Node3D
@@ -446,14 +553,14 @@ func _clamp_enemies_to_playable_arena() -> void:
 			n3.global_position.z = clampf(n3.global_position.z, min_z, max_z)
 			if n3.global_position.y < 0.05:
 				n3.global_position.y = 0.1
-	# Wide outer perimeter walls so the entire street, buildings, and backyards are 100% open and explorable!
+	# Wide outer perimeter walls covering ALL mission objectives (-66m ExtractionZone!) and wide backyards (±56m)
 	var bounds := StaticBody3D.new()
 	bounds.name = "ArenaPerimeterBounds"
 	bounds.collision_layer = CollisionLayers.WORLD
 	bounds.collision_mask = 0
-	var bx := 38.0
-	var bz_n := -38.0
-	var bz_s := 38.0
+	var bx := 56.0
+	var bz_n := -80.0
+	var bz_s := 46.0
 	var mid_z := (bz_n + bz_s) * 0.5
 	var len_z := bz_s - bz_n
 	var specs := [
