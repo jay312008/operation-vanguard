@@ -171,6 +171,8 @@ func _refresh_touch_visibility() -> void:
 			_touch_root.visible = false
 		_:
 			_touch_root.visible = DisplayServer.is_touchscreen_available()
+	if _touch_root.visible and nvg_badge:
+		nvg_badge.text = nvg_badge.text.replace(" [N]", "")
 	_apply_hud_scale()
 
 
@@ -268,7 +270,7 @@ func _build_touch_controls() -> void:
 			Input.action_press("sprint")
 		else:
 			Input.action_release("sprint")
-	)
+	, false, true)
 
 	# Bottom-Right: Thumb-sized ergonomic CoD Mobile arc (FIRE 112px, AIM 76px, RELOAD 70px, JUMP 72px, CROUCH 70px, FRAG 68px)
 	var acts := Control.new()
@@ -278,20 +280,25 @@ func _build_touch_controls() -> void:
 	acts.offset_top = -360
 	acts.offset_right = -16
 	acts.offset_bottom = -82
+	acts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_touch_root.add_child(acts)
 
-	_make_circle_btn(acts, "FIRE", "res://assets/ui/icons/fire.svg", Vector2(142, 118), 112, Color(0.55, 0.24, 0.08, 0.84), func(down: bool) -> void:
+	var fire_btn := _make_circle_btn(acts, "FIRE", "res://assets/ui/icons/fire.svg", Vector2(142, 118), 112, Color(0.55, 0.24, 0.08, 0.84), func(down: bool) -> void:
 		if _player_ref:
 			var wc := _player_ref.find_child("WeaponController", true, false)
 			if wc:
 				wc.set("touch_fire_held", down)
+	, false, false, true)
+	fire_btn.drag_look.connect(func(rel: Vector2) -> void:
+		if _player_ref and _player_ref.has_method("apply_look_delta") and rel.length() < 90.0:
+			_player_ref.apply_look_delta(rel * 2.55)
 	)
-	_make_circle_btn(acts, "AIM", "res://assets/ui/icons/aim.svg", Vector2(198, 22), 76, Color(0.08, 0.16, 0.22, 0.76), func(down: bool) -> void:
-		if down:
-			Input.action_press("aim")
-		else:
-			Input.action_release("aim")
-	)
+	_make_circle_btn(acts, "AIM", "res://assets/ui/icons/aim.svg", Vector2(198, 22), 76, Color(0.08, 0.16, 0.22, 0.76), func(toggled_on: bool) -> void:
+		if _player_ref:
+			var wc := _player_ref.find_child("WeaponController", true, false)
+			if wc:
+				wc.set("touch_ads_toggle", toggled_on)
+	, false, true)
 	_make_circle_btn(acts, "RELOAD", "res://assets/ui/icons/reload.svg", Vector2(88, 38), 70, Color(0.08, 0.15, 0.20, 0.74), func(down: bool) -> void:
 		if down:
 			Input.action_press("reload")
@@ -304,10 +311,10 @@ func _build_touch_controls() -> void:
 		else:
 			Input.action_release("jump")
 	)
-	_make_circle_btn(acts, "CROUCH", "res://assets/ui/icons/crouch.svg", Vector2(46, 142), 70, Color(0.08, 0.15, 0.20, 0.74), func(down: bool) -> void:
-		if down and _player_ref and _player_ref.get("touch_crouch_toggle") != null:
-			_player_ref.set("touch_crouch_toggle", not bool(_player_ref.get("touch_crouch_toggle")))
-	)
+	_make_circle_btn(acts, "CROUCH", "res://assets/ui/icons/crouch.svg", Vector2(46, 142), 70, Color(0.08, 0.15, 0.20, 0.74), func(toggled_on: bool) -> void:
+		if _player_ref and _player_ref.get("touch_crouch_toggle") != null:
+			_player_ref.set("touch_crouch_toggle", toggled_on)
+	, false, true)
 	_make_circle_btn(acts, "FRAG", "res://assets/ui/icons/frag.svg", Vector2(272, 190), 68, Color(0.14, 0.24, 0.16, 0.78), func(down: bool) -> void:
 		if down:
 			Input.action_press("grenade")
@@ -349,6 +356,7 @@ func _build_touch_controls() -> void:
 
 	# Bottom-Center Weapon Switcher pills (large thumb-friendly tabs)
 	var wbar := HBoxContainer.new()
+	_weapon_bar = wbar
 	wbar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	wbar.offset_left = -204
 	wbar.offset_top = -54
@@ -373,49 +381,21 @@ func _build_touch_controls() -> void:
 		wbar.add_child(wb)
 
 
-func _make_circle_btn(parent: Control, label: String, icon_path: String, pos: Vector2, diameter: int, bg: Color, cb: Callable, use_min_size: bool = false) -> Button:
-	var b := Button.new()
+func _make_circle_btn(parent: Control, label: String, icon_path: String, pos: Vector2, diameter: int, bg: Color, cb: Callable, use_min_size: bool = false, is_toggle_btn: bool = false, allow_drag: bool = false) -> TouchActionButton:
+	var b := TouchActionButton.new()
 	if use_min_size:
 		b.custom_minimum_size = Vector2(diameter, diameter)
 	else:
 		b.position = pos
 		b.size = Vector2(diameter, diameter)
-	b.focus_mode = Control.FOCUS_NONE
 	b.tooltip_text = label
-	b.expand_icon = true
-	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.label_text = label
+	b.base_color = bg
+	b.is_toggle = is_toggle_btn
+	b.allow_drag_look = allow_drag
 	if not icon_path.is_empty() and ResourceLoader.exists(icon_path):
-		b.icon = load(icon_path) as Texture2D
-		b.text = ""
-	else:
-		b.text = label
-		b.add_theme_font_size_override("font_size", 11)
-
-	var st_norm := StyleBoxFlat.new()
-	st_norm.bg_color = bg
-	st_norm.border_color = Color(0.75, 0.92, 0.98, 0.84)
-	st_norm.border_width_left = 2
-	st_norm.border_width_top = 2
-	st_norm.border_width_right = 2
-	st_norm.border_width_bottom = 2
-	st_norm.corner_radius_top_left = diameter / 2
-	st_norm.corner_radius_top_right = diameter / 2
-	st_norm.corner_radius_bottom_right = diameter / 2
-	st_norm.corner_radius_bottom_left = diameter / 2
-	st_norm.content_margin_left = 9
-	st_norm.content_margin_right = 9
-	st_norm.content_margin_top = 9
-	st_norm.content_margin_bottom = 9
-
-	var st_press := st_norm.duplicate() as StyleBoxFlat
-	st_press.bg_color = Color(0.92, 0.66, 0.18, 0.78)
-	st_press.border_color = Color(1.0, 0.92, 0.62, 1.0)
-
-	b.add_theme_stylebox_override("normal", st_norm)
-	b.add_theme_stylebox_override("hover", st_norm)
-	b.add_theme_stylebox_override("pressed", st_press)
-	b.button_down.connect(func() -> void: cb.call(true))
-	b.button_up.connect(func() -> void: cb.call(false))
+		b.icon_texture = load(icon_path) as Texture2D
+	b.state_changed.connect(cb)
 	parent.add_child(b)
 	return b
 

@@ -28,9 +28,7 @@ func _ready() -> void:
 		set_meta("world_prop_colliders", 0)
 
 	_ensure_world_collision_layers(self)
-
-	if bake_navmesh_at_runtime and DisplayServer.get_name() != "headless":
-		_bake_navmesh.call_deferred()
+	_clamp_enemies_to_playable_arena()
 
 
 func _clear_old_grey_box_arena() -> void:
@@ -223,6 +221,10 @@ func _enhance_atmosphere_and_lighting() -> void:
 	env.ambient_light_sky_contribution = 0.72
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.tonemap_exposure = 0.92
+	env.ssao_enabled = false
+	env.ssr_enabled = false
+	env.sdfgi_enabled = false
+	env.glow_enabled = false
 	env.fog_enabled = true
 	env.fog_sky_affect = 0.0
 	env.fog_light_color = Color(0.08, 0.12, 0.16) if is_night else (Color(0.76, 0.54, 0.36) if is_sunset else Color(0.74, 0.71, 0.65))
@@ -232,6 +234,9 @@ func _enhance_atmosphere_and_lighting() -> void:
 	var sun := find_child("DirectionalLight3D", true, false) as DirectionalLight3D
 	if sun:
 		sun.shadow_enabled = true
+		if OS.has_feature("android") or OS.has_feature("web"):
+			sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+			sun.directional_shadow_max_distance = 42.0
 		if is_night:
 			sun.light_color = Color(0.58, 0.72, 0.92)
 			sun.light_energy = 0.65
@@ -376,7 +381,10 @@ func _add_static_colliders_recursive(node: Node) -> int:
 				body.collision_layer = CollisionLayers.WORLD
 				body.collision_mask = 0
 				var col := CollisionShape3D.new()
-				col.shape = mi.mesh.create_trimesh_shape()
+				var trimesh := mi.mesh.create_trimesh_shape()
+				if trimesh is ConcavePolygonShape3D:
+					(trimesh as ConcavePolygonShape3D).backface_collision = true
+				col.shape = trimesh
 				body.add_child(col)
 				mi.add_child(body)
 				added += 1
@@ -386,6 +394,46 @@ func _add_static_colliders_recursive(node: Node) -> int:
 			continue
 		added += _add_static_colliders_recursive(c)
 	return added
+
+
+func _clamp_enemies_to_playable_arena() -> void:
+	# Keep all enemies inside the playable combat courtyard so none spawn behind outer walls or on snow slopes
+	var scene_name := name.to_lower()
+	var is_coverfire := "ironclad" in scene_name or "02" in scene_name or "blackout" in scene_name or "03" in scene_name
+	var max_x := 14.5 if is_coverfire else 15.5
+	var min_z := -16.0 if is_coverfire else -20.0
+	var max_z := 16.0 if is_coverfire else 18.0
+	for e in get_tree().get_nodes_in_group("enemies"):
+		if e is Node3D:
+			var n3 := e as Node3D
+			n3.global_position.x = clampf(n3.global_position.x, -max_x, max_x)
+			n3.global_position.z = clampf(n3.global_position.z, min_z, max_z)
+			if n3.global_position.y < 0.05:
+				n3.global_position.y = 0.1
+	# Add invisible perimeter boundary walls around the combat zone so nobody walks off into the skybox/snow
+	var bounds := StaticBody3D.new()
+	bounds.name = "ArenaPerimeterBounds"
+	bounds.collision_layer = CollisionLayers.WORLD
+	bounds.collision_mask = 0
+	var bx := max_x + 2.5
+	var bz_n := min_z - 3.0
+	var bz_s := max_z + 14.0
+	var mid_z := (bz_n + bz_s) * 0.5
+	var len_z := bz_s - bz_n
+	var specs := [
+		[Vector3(-bx, 4.0, mid_z), Vector3(1.0, 10.0, len_z)],
+		[Vector3(bx, 4.0, mid_z), Vector3(1.0, 10.0, len_z)],
+		[Vector3(0.0, 4.0, bz_n), Vector3(bx * 2.0, 10.0, 1.0)],
+		[Vector3(0.0, 4.0, bz_s), Vector3(bx * 2.0, 10.0, 1.0)],
+	]
+	for sp in specs:
+		var cs := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = sp[1]
+		cs.shape = box
+		cs.position = sp[0]
+		bounds.add_child(cs)
+	add_child(bounds)
 
 
 func _has_static_body_child(n: Node) -> bool:

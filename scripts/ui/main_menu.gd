@@ -39,6 +39,7 @@ func _ready() -> void:
 	_populate_difficulty()
 	_populate_touch_modes()
 	_populate_mission_cards()
+	_apply_menu_icons()
 	_build_hud_size_customizer()
 	_sync_settings_ui()
 	_bind_hover_sfx(self)
@@ -142,6 +143,24 @@ func _ready() -> void:
 		SettingsManager.touch_controls_mode = idx
 		SettingsManager.settings_changed.emit()
 	)
+
+
+func _apply_menu_icons() -> void:
+	var icon_map := [
+		[%CampaignBtn, "res://assets/ui/icons/aim.svg"],
+		[%MultiplayerBtn, "res://assets/ui/icons/move_cmd.svg"],
+		[%LoadoutBtn, "res://assets/ui/icons/fire.svg"],
+		[%SettingsBtn, "res://assets/ui/icons/settings.svg"],
+		[%ExitBtn, "res://assets/ui/icons/power.svg"],
+	]
+	for pair in icon_map:
+		var btn := pair[0] as Button
+		var ipath := str(pair[1])
+		if btn and ResourceLoader.exists(ipath):
+			btn.icon = load(ipath) as Texture2D
+			btn.expand_icon = true
+			btn.add_theme_constant_override("icon_max_width", 26)
+			btn.add_theme_constant_override("h_separation", 12)
 
 
 func _build_hud_size_customizer() -> void:

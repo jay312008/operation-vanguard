@@ -26,7 +26,10 @@ var grenade_count: int = 3
 var is_ads: bool = false
 var is_reloading: bool = false
 var touch_fire_held: bool = false
+var touch_ads_toggle: bool = false
 var auto_fire_enabled: bool = true
+var _autofire_check_timer: float = 0.0
+var _autofire_locked: bool = false
 var _fire_timer: float = 0.0
 var _reload_timer: float = 0.0
 var _melee_timer: float = 0.0
@@ -154,6 +157,7 @@ func _preload_weapon_model(wd: WeaponData) -> void:
 		if not wd.albedo_path.is_empty():
 			_ensure_albedo(inst, wd.albedo_path)
 
+	_disable_shadows_recursive(inst)
 	model_pivot.add_child(inst)
 	_weapon_models[wd.weapon_id] = inst
 
@@ -323,7 +327,7 @@ func _handle_weapon_input() -> void:
 	elif Input.is_action_just_pressed("weapon_prev"):
 		equip_slot(current_index - 1)
 
-	is_ads = Input.is_action_pressed("aim") and not is_reloading
+	is_ads = (Input.is_action_pressed("aim") or touch_ads_toggle) and not is_reloading
 	if camera_rig:
 		var is_sprinting := _player_ref != null and bool(_player_ref.get("is_sprinting"))
 		var target_fov := current_weapon.ads_fov if is_ads else (SettingsManager.fov + (6.0 if is_sprinting else 0.0))
@@ -336,6 +340,11 @@ func _handle_weapon_input() -> void:
 	if Input.is_action_just_pressed("melee"):
 		perform_melee()
 
+	_autofire_check_timer -= get_process_delta_time()
+	if _autofire_check_timer <= 0.0:
+		_autofire_check_timer = 0.06
+		_autofire_locked = auto_fire_enabled and current_weapon.weapon_id != "knife" and _is_crosshair_on_enemy()
+
 	if not is_reloading and _fire_timer <= 0.0:
 		var touch_on := _is_touch_active()
 		var wants_fire := false
@@ -343,12 +352,19 @@ func _handle_weapon_input() -> void:
 			# Never fire from emulated mouse clicks during screen drags!
 			if touch_fire_held:
 				wants_fire = true
-			elif auto_fire_enabled and current_weapon.weapon_id != "knife" and _is_crosshair_on_enemy():
+			elif _autofire_locked:
 				wants_fire = true
 		else:
 			wants_fire = Input.is_action_pressed("fire") if current_weapon.is_automatic else Input.is_action_just_pressed("fire")
 		if wants_fire:
 			try_fire()
+
+
+func _disable_shadows_recursive(n: Node) -> void:
+	if n is GeometryInstance3D:
+		(n as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for c in n.get_children():
+		_disable_shadows_recursive(c)
 
 
 func _is_touch_active() -> bool:

@@ -44,6 +44,8 @@ var _muzzle_timer: float = 0.0
 var _rescue_timer: float = 0.0
 var _drag_target: Vector3 = Vector3.ZERO
 var _syringe_played: bool = false
+var _stuck_timer: float = 0.0
+var _last_pos: Vector3 = Vector3.ZERO
 
 
 func _ready() -> void:
@@ -184,14 +186,25 @@ func _physics_process(delta: float) -> void:
 
 	var dist := Vector2(desired_pos.x - global_position.x, desired_pos.z - global_position.z).length()
 	if dist > 2.2:
-		_steer_toward(desired_pos, move_speed, delta)
+		_steer_toward(desired_pos, move_speed * (1.25 if dist > 9.0 else 1.0), delta)
 		_play_anim("run")
+		# Smart stuck/distance recovery so partner ALWAYS stays with you around cover & buildings
+		var moved := Vector2(global_position.x - _last_pos.x, global_position.z - _last_pos.z).length()
+		if moved < 0.025:
+			_stuck_timer += delta
+		else:
+			_stuck_timer = 0.0
+		if _player and order == Order.FOLLOW and (dist > 22.0 or _stuck_timer > 2.2):
+			_stuck_timer = 0.0
+			global_position = _player.global_position + _player.global_transform.basis.z * 2.6 + Vector3(0.0, 0.15, 0.0)
 	else:
+		_stuck_timer = 0.0
 		velocity.x = lerpf(velocity.x, 0.0, delta * 8.0)
 		velocity.z = lerpf(velocity.z, 0.0, delta * 8.0)
 		if enemy:
 			_face_point(enemy.global_position, delta, 9.0)
 		_play_anim("idle")
+	_last_pos = global_position
 	move_and_slide()
 
 
@@ -201,7 +214,6 @@ func _process_rescue_run(delta: float) -> void:
 		return
 	var dist := global_position.distance_to(_player.global_position)
 	if dist <= 1.8:
-		# Compute safe drag destination 3.5m away from nearest enemy (behind cover)
 		var away := -_player.global_transform.basis.z
 		var enemy := _find_nearest_enemy()
 		if enemy:
@@ -214,7 +226,11 @@ func _process_rescue_run(delta: float) -> void:
 		state = State.RESCUING_DRAG
 		EventBus.radio_message.emit(callsign, "Got you! Dragging you into cover!", 2.4)
 		return
-	_steer_toward(_player.global_position, move_speed * 1.25, delta)
+	_rescue_timer += delta
+	if _rescue_timer > 3.5 and dist > 4.0:
+		# Warp closer if blocked by geometry so player is never left bleeding out
+		global_position = _player.global_position + Vector3(1.5, 0.15, 1.5)
+	_steer_toward(_player.global_position, move_speed * 1.35, delta)
 	_play_anim("run")
 
 
@@ -223,26 +239,25 @@ func _process_rescue_drag(delta: float) -> void:
 		state = State.ACTIVE
 		return
 	_rescue_timer += delta
-	# Smoothly pull player behind cover for 1.1 seconds
 	var to_cov := _drag_target - _player.global_position
 	to_cov.y = 0.0
 	if _rescue_timer >= 1.1 or to_cov.length() < 0.6:
 		state = State.RESCUING_HEAL
 		_rescue_timer = 0.0
-		soldier_model.scale.y = 0.72  # Crouch down while healing!
 		AudioManager.play_3d("syringe_heal", global_position, "SFX", 1.0, 0.0, 25.0)
 		EventBus.radio_message.emit(callsign, "Injecting stim-syringe — stay low!", 2.5)
 		return
-	var step := to_cov.normalized() * 3.0 * delta
-	_player.global_position += step
-	global_position = _player.global_position + to_cov.normalized() * 1.1
+	var step := to_cov.normalized() * 2.6 * delta
+	if _player is CharacterBody3D:
+		(_player as CharacterBody3D).velocity = to_cov.normalized() * 2.6
+		(_player as CharacterBody3D).move_and_slide()
+	global_position = _player.global_position + to_cov.normalized() * 1.15
 	_face_point(_player.global_position, delta, 10.0)
 	_play_anim("run")
 
 
 func _process_rescue_heal(delta: float) -> void:
 	if not _player or not bool(_player.get("is_downed")):
-		soldier_model.scale.y = 1.0
 		state = State.ACTIVE
 		EventBus.revive_progress_changed.emit(false, "", 0.0)
 		return
@@ -255,7 +270,6 @@ func _process_rescue_heal(delta: float) -> void:
 	_face_point(_player.global_position, delta, 8.0)
 	_play_anim("idle")
 	if _rescue_timer >= dur:
-		soldier_model.scale.y = 1.0
 		state = State.ACTIVE
 		EventBus.revive_progress_changed.emit(false, "", 0.0)
 		if _player.has_method("complete_revive"):
@@ -270,15 +284,15 @@ func take_damage(amount: float, _source_pos: Vector3 = Vector3.ZERO, _is_headsho
 	health = maxf(0.0, health - amount * 0.45)
 	if health <= 0.0:
 		state = State.DOWNED
-		soldier_model.scale.y = 0.55
+		_play_anim("die_1")
 		if revive_area:
 			revive_area.collision_layer = CollisionLayers.INTERACTABLE
 		AudioManager.play_voice("cmd_down")
-		EventBus.radio_message.emit(callsign, "I'M DOWN! Hold [E] / USE to inject stim!", 4.5)
+		EventBus.radio_message.emit(callsign, "I'M DOWN! Move close and hold INTERACT to revive!", 4.5)
 
 
 func get_interact_prompt() -> String:
-	return "[HOLD E] REVIVE %s (SYRINGE)" % callsign if state == State.DOWNED else ""
+	return "REVIVE %s (SYRINGE)" % callsign if state == State.DOWNED else ""
 
 
 func is_hold_interact() -> bool:
@@ -290,7 +304,7 @@ func interact(_player_node: Node) -> void:
 		return
 	health = max_health * 0.8
 	state = State.ACTIVE
-	soldier_model.scale.y = 1.0
+	_play_anim("idle")
 	if revive_area:
 		revive_area.collision_layer = 0
 	AudioManager.play_3d("syringe_heal", global_position, "SFX", 1.0, 0.0, 25.0)
@@ -325,7 +339,7 @@ func _fire_at_enemy(enemy: Node3D) -> void:
 	_fire_timer = randf_range(0.55, 1.05)
 	var muzzle := muzzle_light.global_position if muzzle_light else (global_position + Vector3.UP * 1.35)
 	var target := enemy.global_position + Vector3.UP * 1.15
-	if muzzle_light:
+	if muzzle_light and not OS.has_feature("android"):
 		muzzle_light.light_energy = 3.2
 		_muzzle_timer = 0.05
 	AudioManager.play_rifle_segment(muzzle, false)
@@ -345,6 +359,17 @@ func _steer_toward(target: Vector3, speed: float, delta: float) -> void:
 		velocity.z = 0.0
 		return
 	dir = dir.normalized()
+	# Whisker-ray obstacle avoidance so Sgt. Ghost steers cleanly around crates, barriers & corners
+	var space := get_world_3d().direct_space_state
+	var origin := global_position + Vector3.UP * 0.9
+	var q_fwd := PhysicsRayQueryParameters3D.create(origin, origin + dir * 1.6, CollisionLayers.WORLD)
+	q_fwd.exclude = [get_rid()]
+	if not space.intersect_ray(q_fwd).is_empty():
+		var left_dir := dir.rotated(Vector3.UP, deg_to_rad(55.0))
+		var right_dir := dir.rotated(Vector3.UP, deg_to_rad(-55.0))
+		var q_l := PhysicsRayQueryParameters3D.create(origin, origin + left_dir * 2.0, CollisionLayers.WORLD)
+		q_l.exclude = [get_rid()]
+		dir = left_dir if space.intersect_ray(q_l).is_empty() else right_dir
 	velocity.x = dir.x * speed
 	velocity.z = dir.z * speed
 	_face_point(global_position + dir * 2.0, delta, 9.0)

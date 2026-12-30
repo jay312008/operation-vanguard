@@ -62,6 +62,7 @@ var _current_interactable: Node = null
 var _interact_hold_elapsed: float = 0.0
 var _body_ap: AnimationPlayer = null
 var _body_fire_timer: float = 0.0
+var _look_touch_idx: int = -1
 
 
 func _ready() -> void:
@@ -175,12 +176,22 @@ func _unhandled_input(event: InputEvent) -> void:
 		if not DisplayServer.is_touchscreen_available():
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 			return
-	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not DisplayServer.is_touchscreen_available():
 		apply_look_delta((event as InputEventMouseMotion).relative)
+	elif event is InputEventScreenTouch:
+		var st := event as InputEventScreenTouch
+		var vw := get_viewport().get_visible_rect().size.x
+		if st.pressed:
+			if _look_touch_idx == -1 and st.position.x > vw * 0.25:
+				_look_touch_idx = st.index
+		elif st.index == _look_touch_idx:
+			_look_touch_idx = -1
 	elif event is InputEventScreenDrag:
 		var sd := event as InputEventScreenDrag
-		if sd.position.x > get_viewport().get_visible_rect().size.x * 0.35:
-			apply_look_delta(sd.relative * 2.2)
+		if sd.index == _look_touch_idx:
+			var rel := sd.relative
+			if rel.length() < 90.0:
+				apply_look_delta(rel * 2.65)
 	elif event.is_action_pressed("nvg"):
 		toggle_nvg()
 	elif event.is_action_pressed("toggle_camera"):
@@ -222,8 +233,8 @@ func _process_downed(delta: float) -> void:
 		third_person_body.position.y = 0.0
 	if soldier_model:
 		soldier_model.rotation_degrees.x = 0.0
-	if _body_ap and _body_ap.has_animation("soldier_clips/death") and _body_ap.current_animation != "soldier_clips/death":
-		_body_ap.play("soldier_clips/death", 0.15)
+	if _body_ap and _body_ap.has_animation("soldier_clips/die_1") and _body_ap.current_animation != "soldier_clips/die_1":
+		_body_ap.play("soldier_clips/die_1", 0.15)
 	# Very slow crawl while downed
 	var kb_vec := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var input_vec := kb_vec if kb_vec.length_squared() > 0.01 else touch_move_vec

@@ -111,23 +111,23 @@ color = Color(0.03, 0.04, 0.06, 0.52)
 layout_mode = 1
 anchors_preset = 9
 anchor_bottom = 1.0
-offset_left = 56.0
-offset_top = 54.0
-offset_right = 410.0
-offset_bottom = -38.0
+offset_left = 44.0
+offset_top = 36.0
+offset_right = 454.0
+offset_bottom = -28.0
 grow_vertical = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 12
 
 [node name="Eyebrow" type="Label" parent="LeftRail"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.7, 0.76, 0.82, 0.85)
-theme_override_font_size = 11
-text = "TACTICAL ACTION // MENU // NET-COMMS"
+theme_override_font_size = 12
+text = "TACTICAL ACTION // COMMAND MENU"
 
 [node name="Title" type="Label" parent="LeftRail"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.92, 0.94, 0.96, 1)
-theme_override_font_size = 48
+theme_override_font_size = 46
 text = "OPERATION
 VANGUARD"
 
@@ -143,71 +143,71 @@ color = Color(0.95, 0.72, 0.22, 1)
 [node name="Sub" type="Label" parent="LeftRail/SubRow"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.72, 0.78, 0.84, 0.88)
-theme_override_font_size = 11
-text = "SQUAD OPERATIONAL COMMAND // v2.0"
+theme_override_font_size = 12
+text = "SQUAD OPERATIONAL COMMAND // v6.1"
 
 [node name="SpacerTop" type="Control" parent="LeftRail"]
-custom_minimum_size = Vector2(0, 26)
+custom_minimum_size = Vector2(0, 14)
 layout_mode = 2
 
 [node name="CampaignBtn" type="Button" parent="LeftRail"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 56)
+custom_minimum_size = Vector2(0, 70)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.98, 0.8, 0.34, 1)
-theme_override_font_size = 19
+theme_override_font_size = 22
 theme_override_styles/normal = SubResource("StyleBoxFlat_amber_btn")
 theme_override_styles/hover = SubResource("StyleBoxFlat_amber_hover")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_amber_hover")
-text = "▶   CAMPAIGN"
+text = "  CAMPAIGN"
 alignment = 0
 
 [node name="MultiplayerBtn" type="Button" parent="LeftRail"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 54)
+custom_minimum_size = Vector2(0, 66)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.92, 0.95, 0.98, 0.96)
-theme_override_font_size = 18
+theme_override_font_size = 21
 theme_override_styles/normal = SubResource("StyleBoxFlat_glass_btn")
 theme_override_styles/hover = SubResource("StyleBoxFlat_amber_hover")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_amber_hover")
-text = "⚡   MULTIPLAYER"
+text = "  MULTIPLAYER"
 alignment = 0
 
 [node name="LoadoutBtn" type="Button" parent="LeftRail"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 54)
+custom_minimum_size = Vector2(0, 66)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.92, 0.95, 0.98, 0.96)
-theme_override_font_size = 18
+theme_override_font_size = 21
 theme_override_styles/normal = SubResource("StyleBoxFlat_glass_btn")
 theme_override_styles/hover = SubResource("StyleBoxFlat_amber_hover")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_amber_hover")
-text = "◈   LOADOUT & CONTROLS"
+text = "  LOADOUT & CONTROLS"
 alignment = 0
 
 [node name="SettingsBtn" type="Button" parent="LeftRail"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 54)
+custom_minimum_size = Vector2(0, 66)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.92, 0.95, 0.98, 0.96)
-theme_override_font_size = 18
+theme_override_font_size = 21
 theme_override_styles/normal = SubResource("StyleBoxFlat_glass_btn")
 theme_override_styles/hover = SubResource("StyleBoxFlat_amber_hover")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_amber_hover")
-text = "⚙   SETTINGS"
+text = "  SETTINGS"
 alignment = 0
 
 [node name="ExitBtn" type="Button" parent="LeftRail"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 52)
+custom_minimum_size = Vector2(0, 62)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.84, 0.88, 0.92, 0.9)
-theme_override_font_size = 17
+theme_override_font_size = 20
 theme_override_styles/normal = SubResource("StyleBoxFlat_glass_btn")
 theme_override_styles/hover = SubResource("StyleBoxFlat_amber_hover")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_amber_hover")
-text = "⏻   EXIT"
+text = "  EXIT"
 alignment = 0
 
 [node name="SpacerBot" type="Control" parent="LeftRail"]
@@ -217,14 +217,14 @@ size_flags_vertical = 3
 [node name="FooterStatus" type="Label" parent="LeftRail"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.42, 0.92, 0.56, 0.9)
-theme_override_font_size = 11
-text = "SERVER STATUS: ONLINE // TAC-NET WEBRTC"
+theme_override_font_size = 12
+text = "SERVER STATUS: ONLINE // TAC-NET READY"
 
 [node name="FooterHint" type="Label" parent="LeftRail"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.7, 0.76, 0.82, 0.78)
-theme_override_font_size = 11
-text = "[CLICK] SELECT    [ESC] BACK"
+theme_override_font_size = 12
+text = "TAP TO SELECT"
 
 [node name="CampaignPanel" type="PanelContainer" parent="."]
 unique_name_in_owner = true
