@@ -48,7 +48,10 @@ func _ready() -> void:
 	tip_label.text = TIPS[randi() % TIPS.size()]
 	AudioManager.play_ui("radio_squelch", -5.0, 0.03)
 	if not _target_scene.is_empty():
-		ResourceLoader.load_threaded_request(_target_scene)
+		var err := ResourceLoader.load_threaded_request(_target_scene)
+		if err != OK:
+			_switched = true
+			get_tree().call_deferred("change_scene_to_file", _target_scene)
 
 
 func _process(delta: float) -> void:
@@ -57,6 +60,8 @@ func _process(delta: float) -> void:
 	_elapsed += delta
 	var status := ResourceLoader.load_threaded_get_status(_target_scene, _progress)
 	var raw_p := float(_progress[0]) if not _progress.is_empty() else 0.0
+	if status == ResourceLoader.THREAD_LOAD_LOADED:
+		raw_p = 1.0
 	var smooth_p := minf(raw_p, clampf(_elapsed / _min_display, 0.0, 1.0))
 	var pct := int(round(smooth_p * 100.0))
 	load_bar.value = smooth_p * 100.0
@@ -66,9 +71,14 @@ func _process(delta: float) -> void:
 		_switched = true
 		var packed := ResourceLoader.load_threaded_get(_target_scene) as PackedScene
 		if packed:
-			get_tree().change_scene_to_packed(packed)
+			var err := get_tree().change_scene_to_packed(packed)
+			if err != OK:
+				get_tree().change_scene_to_file(_target_scene)
 		else:
 			get_tree().change_scene_to_file(_target_scene)
-	elif status == ResourceLoader.THREAD_LOAD_FAILED:
+	elif status == ResourceLoader.THREAD_LOAD_FAILED or status == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+		_switched = true
+		get_tree().change_scene_to_file(_target_scene)
+	elif _elapsed >= _min_display + 4.0:
 		_switched = true
 		get_tree().change_scene_to_file(_target_scene)
