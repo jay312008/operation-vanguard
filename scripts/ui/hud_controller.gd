@@ -171,8 +171,11 @@ func _refresh_touch_visibility() -> void:
 			_touch_root.visible = false
 		_:
 			_touch_root.visible = DisplayServer.is_touchscreen_available()
-	if _touch_root.visible and nvg_badge:
-		nvg_badge.text = nvg_badge.text.replace(" [N]", "")
+	if _touch_root.visible:
+		if nvg_badge:
+			nvg_badge.text = nvg_badge.text.replace(" [N]", "")
+		if frag_label:
+			frag_label.text = frag_label.text.replace(" [G]", "")
 	_apply_hud_scale()
 
 
@@ -199,16 +202,16 @@ var _mobile_interact_btn: Button = null
 
 
 func _build_touch_controls() -> void:
-	# Always-visible top-right tactical utility bar (thumb-sized 54px circles with real game-icons SVGs)
+	# Always-visible top-right tactical utility bar (6 thumb-sized 54px circles including PAUSE)
 	var top_bar := HBoxContainer.new()
 	_top_bar = top_bar
 	top_bar.name = "TacticalActionBar"
 	top_bar.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	top_bar.offset_left = -356
+	top_bar.offset_left = -418
 	top_bar.offset_top = 16
 	top_bar.offset_right = -16
 	top_bar.offset_bottom = 72
-	top_bar.add_theme_constant_override("separation", 12)
+	top_bar.add_theme_constant_override("separation", 10)
 	add_child(top_bar)
 
 	_make_circle_btn(top_bar, "1P/3P CAM", "res://assets/ui/icons/cam.svg", Vector2.ZERO, 54, Color(0.08, 0.15, 0.22, 0.82), func(down: bool) -> void:
@@ -232,6 +235,15 @@ func _build_touch_controls() -> void:
 	_make_circle_btn(top_bar, "NVG", "res://assets/ui/icons/nvg.svg", Vector2.ZERO, 54, Color(0.08, 0.22, 0.12, 0.82), func(down: bool) -> void:
 		if down and _player_ref and _player_ref.has_method("toggle_nvg"):
 			_player_ref.toggle_nvg()
+	, true)
+	_make_circle_btn(top_bar, "PAUSE", "res://assets/ui/icons/pause.svg", Vector2.ZERO, 54, Color(0.22, 0.18, 0.08, 0.88), func(down: bool) -> void:
+		if down:
+			var sc := get_tree().current_scene
+			var pm := sc.find_child("PauseMenu", true, false) if sc else null
+			if pm and pm.has_method("toggle_pause"):
+				pm.toggle_pause()
+			else:
+				GameManager.return_to_main_menu()
 	, true)
 
 	# Shift killfeed cleanly below the top-right utility bar

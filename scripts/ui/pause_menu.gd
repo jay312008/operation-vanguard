@@ -51,6 +51,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		_set_open(not GameManager.is_paused)
 
 
+func toggle_pause() -> void:
+	_set_open(not root_panel.visible)
+
+
 func _set_open(open: bool) -> void:
 	root_panel.visible = open
 	GameManager.set_paused(open)

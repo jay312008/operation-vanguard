@@ -89,6 +89,8 @@ func _ready() -> void:
 		head_hb.set_owner_enemy(self)
 	if muzzle_light:
 		muzzle_light.light_energy = 0.0
+		if OS.has_feature("android"):
+			muzzle_light.visible = false
 	_play_anim("idle")
 	if archetype == Archetype.COMMANDER:
 		EventBus.boss_health_changed.emit(true, display_name, health, max_health)
