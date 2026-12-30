@@ -179,24 +179,23 @@ func _physics_process(delta: float) -> void:
 
 	var desired_pos := global_position
 	if order == Order.FOLLOW and _player:
-		var back := _player.global_transform.basis.z * 2.8 + _player.global_transform.basis.x * 1.8
+		var back := _player.global_transform.basis.z * 2.2 + _player.global_transform.basis.x * 1.5
 		desired_pos = _player.global_position + back
 	elif order == Order.ADVANCE:
 		desired_pos = advance_point
 
 	var dist := Vector2(desired_pos.x - global_position.x, desired_pos.z - global_position.z).length()
-	if dist > 2.2:
-		_steer_toward(desired_pos, move_speed * (1.25 if dist > 9.0 else 1.0), delta)
+	if dist > 2.0:
+		_steer_toward(desired_pos, move_speed * (1.28 if dist > 8.0 else 1.0), delta)
 		_play_anim("run")
-		# Smart stuck/distance recovery so partner ALWAYS stays with you around cover & buildings
 		var moved := Vector2(global_position.x - _last_pos.x, global_position.z - _last_pos.z).length()
-		if moved < 0.025:
+		if moved < 0.02:
 			_stuck_timer += delta
 		else:
 			_stuck_timer = 0.0
-		if _player and order == Order.FOLLOW and (dist > 22.0 or _stuck_timer > 2.2):
+		if _player and order == Order.FOLLOW and (dist > 26.0 or _stuck_timer > 4.0):
 			_stuck_timer = 0.0
-			global_position = _player.global_position + _player.global_transform.basis.z * 2.6 + Vector3(0.0, 0.15, 0.0)
+			_safe_regroup_near_player()
 	else:
 		_stuck_timer = 0.0
 		velocity.x = lerpf(velocity.x, 0.0, delta * 8.0)
@@ -206,6 +205,28 @@ func _physics_process(delta: float) -> void:
 		_play_anim("idle")
 	_last_pos = global_position
 	move_and_slide()
+	if global_position.y < 0.02:
+		global_position.y = 0.08
+		velocity.y = 0.0
+
+
+func _safe_regroup_near_player() -> void:
+	if not _player or not is_inside_tree():
+		return
+	var space := get_world_3d().direct_space_state
+	var p_pos := _player.global_position
+	var candidates := [
+		p_pos + _player.global_transform.basis.z * 2.4 + _player.global_transform.basis.x * 1.4,
+		p_pos + _player.global_transform.basis.z * 2.4 - _player.global_transform.basis.x * 1.4,
+		p_pos - _player.global_transform.basis.z * 2.4,
+	]
+	for cand in candidates:
+		var q := PhysicsRayQueryParameters3D.create(p_pos + Vector3.UP * 0.9, cand + Vector3.UP * 0.9, CollisionLayers.WORLD)
+		q.exclude = [get_rid()]
+		if space.intersect_ray(q).is_empty():
+			global_position = Vector3(cand.x, maxf(p_pos.y, 0.08), cand.z)
+			return
+	global_position = Vector3(p_pos.x, maxf(p_pos.y, 0.08), p_pos.z)
 
 
 func _process_rescue_run(delta: float) -> void:

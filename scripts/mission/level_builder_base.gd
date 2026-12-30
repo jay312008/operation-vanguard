@@ -387,28 +387,44 @@ func _add_fast_box_colliders(node: Node, spawn_pos: Vector3) -> int:
 				var gs := mi.global_transform.basis.get_scale()
 				var world_sz := Vector3(absf(local_sz.x * gs.x), absf(local_sz.y * gs.y), absf(local_sz.z * gs.z))
 				var world_center := mi.global_transform * aabb.get_center()
-				# Skip tiny decorative bits (<0.35m), huge background mountain/ground shells (>26m),
-				# or any mesh whose bounding box overlaps the player spawn zone so player is NEVER stuck!
 				var max_d := maxf(world_sz.x, maxf(world_sz.y, world_sz.z))
 				var overlaps_spawn := (
-					absf(world_center.x - spawn_pos.x) < world_sz.x * 0.5 + 2.2
-					and absf(world_center.z - spawn_pos.z) < world_sz.z * 0.5 + 2.2
-					and world_center.y - world_sz.y * 0.5 < spawn_pos.y + 2.2
+					absf(world_center.x - spawn_pos.x) < world_sz.x * 0.5 + 1.8
+					and absf(world_center.z - spawn_pos.z) < world_sz.z * 0.5 + 1.8
+					and world_center.y - world_sz.y * 0.5 < spawn_pos.y + 2.0
 					and world_center.y + world_sz.y * 0.5 > spawn_pos.y - 0.5
 				)
-				if max_d >= 0.35 and max_d <= 26.0 and world_sz.y >= 0.35 and not overlaps_spawn:
+				if max_d >= 0.35 and world_sz.y >= 0.30:
+					# Count mesh triangles: low-poly architectural meshes (doors, rooms, walls <= 3500 tris)
+					# get exact trimesh colliders so EVERY doorway, interior, and courtyard stays 100% enterable!
+					# Small solid cover props (crates/ammo <= 3.5m) get fast BoxShape3D colliders.
+					var tri_count := 0
+					for s in range(mi.mesh.get_surface_count()):
+						var arr := mi.mesh.surface_get_arrays(s)
+						if arr.size() > Mesh.ARRAY_INDEX and arr[Mesh.ARRAY_INDEX] != null:
+							tri_count += arr[Mesh.ARRAY_INDEX].size() / 3
 					var body := StaticBody3D.new()
 					body.name = "StaticCol"
 					body.collision_layer = CollisionLayers.WORLD
 					body.collision_mask = 0
 					var col := CollisionShape3D.new()
-					var box := BoxShape3D.new()
-					box.size = local_sz
-					col.shape = box
-					col.position = aabb.get_center()
-					body.add_child(col)
-					mi.add_child(body)
-					added += 1
+					if max_d <= 3.5 and not overlaps_spawn:
+						var box := BoxShape3D.new()
+						box.size = local_sz
+						col.shape = box
+						col.position = aabb.get_center()
+						body.add_child(col)
+						mi.add_child(body)
+						added += 1
+					elif tri_count > 0 and tri_count <= 3500 and max_d <= 45.0:
+						var trimesh := mi.mesh.create_trimesh_shape()
+						col.shape = trimesh
+						body.add_child(col)
+						mi.add_child(body)
+						added += 1
+					else:
+						body.free()
+						col.free()
 	for c in node.get_children():
 		if c is ExplosiveBarrel or c is PickupItem or c is ObjectiveTarget:
 			continue
@@ -420,9 +436,9 @@ func _clamp_enemies_to_playable_arena() -> void:
 	# Keep all enemies inside the playable combat courtyard so none spawn behind outer walls or on snow slopes
 	var scene_name := name.to_lower()
 	var is_coverfire := "ironclad" in scene_name or "02" in scene_name or "blackout" in scene_name or "03" in scene_name
-	var max_x := 14.5 if is_coverfire else 15.5
-	var min_z := -16.0 if is_coverfire else -20.0
-	var max_z := 16.0 if is_coverfire else 18.0
+	var max_x := 22.0 if is_coverfire else 26.0
+	var min_z := -24.0 if is_coverfire else -26.0
+	var max_z := 20.0 if is_coverfire else 20.0
 	for e in get_tree().get_nodes_in_group("enemies"):
 		if e is Node3D:
 			var n3 := e as Node3D
@@ -430,14 +446,14 @@ func _clamp_enemies_to_playable_arena() -> void:
 			n3.global_position.z = clampf(n3.global_position.z, min_z, max_z)
 			if n3.global_position.y < 0.05:
 				n3.global_position.y = 0.1
-	# Add invisible perimeter boundary walls WELL behind player spawn (z = 36.0) so player is NEVER trapped!
+	# Wide outer perimeter walls so the entire street, buildings, and backyards are 100% open and explorable!
 	var bounds := StaticBody3D.new()
 	bounds.name = "ArenaPerimeterBounds"
 	bounds.collision_layer = CollisionLayers.WORLD
 	bounds.collision_mask = 0
-	var bx := max_x + 3.5
-	var bz_n := min_z - 4.0
-	var bz_s := 36.0
+	var bx := 38.0
+	var bz_n := -38.0
+	var bz_s := 38.0
 	var mid_z := (bz_n + bz_s) * 0.5
 	var len_z := bz_s - bz_n
 	var specs := [

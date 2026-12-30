@@ -8,6 +8,7 @@ extends Node3D
 	"res://data/weapons/m4a1_rifle.tres",
 	"res://data/weapons/m9_pistol.tres",
 	"res://data/weapons/m870_shotgun.tres",
+	"res://data/weapons/m24_sniper.tres",
 	"res://data/weapons/combat_knife.tres",
 ]
 @export var frag_scene: PackedScene = preload("res://scenes/combat/frag_grenade.tscn")
@@ -119,7 +120,7 @@ func _preload_weapon_model(wd: WeaponData) -> void:
 	# Use complete rigged gloved-hands viewmodels for Rifle (AK-47) & Pistol (Desert Eagle)
 	var model_res := wd.model_path
 	var is_gloved_vm := false
-	if wd.weapon_id == "m4a1" and ResourceLoader.exists("res://assets/warzone/viewmodels/viewmodel_ak.glb"):
+	if (wd.weapon_id == "m4a1" or wd.weapon_id == "sniper") and ResourceLoader.exists("res://assets/warzone/viewmodels/viewmodel_ak.glb"):
 		model_res = "res://assets/warzone/viewmodels/viewmodel_ak.glb"
 		is_gloved_vm = true
 	elif wd.weapon_id == "m9" and ResourceLoader.exists("res://assets/warzone/viewmodels/viewmodel_deagle.glb"):
@@ -140,6 +141,10 @@ func _preload_weapon_model(wd: WeaponData) -> void:
 			inst.position = Vector3(0.09, -0.13, 0.24)
 			inst.rotation_degrees = Vector3(0.0, 2.0, 0.0)
 			inst.scale = Vector3.ONE * 1.26
+		elif wd.weapon_id == "sniper":
+			inst.position = Vector3(0.09, -0.13, 0.22)
+			inst.rotation_degrees = Vector3(0.0, 2.0, 0.0)
+			inst.scale = Vector3(1.22, 1.22, 1.48)
 		elif wd.weapon_id == "m9":
 			inst.position = Vector3(0.02, 0.10, 0.10)
 			inst.rotation_degrees = Vector3.ZERO
@@ -328,6 +333,10 @@ func _handle_weapon_input() -> void:
 		equip_slot(current_index - 1)
 
 	is_ads = (Input.is_action_pressed("aim") or touch_ads_toggle) and not is_reloading
+	if _active_model and current_weapon:
+		var is_sniper_scoped := is_ads and current_weapon.weapon_id == "sniper"
+		var third_p := _player_ref != null and bool(_player_ref.get("is_third_person"))
+		_active_model.visible = (not third_p) and (not is_sniper_scoped)
 	if camera_rig:
 		var is_sprinting := _player_ref != null and bool(_player_ref.get("is_sprinting"))
 		var target_fov := current_weapon.ads_fov if is_ads else (SettingsManager.fov + (6.0 if is_sprinting else 0.0))

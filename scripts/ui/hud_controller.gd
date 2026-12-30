@@ -93,7 +93,12 @@ func _ready() -> void:
 	EventBus.boss_health_changed.connect(_on_boss_health)
 	EventBus.revive_progress_changed.connect(_on_revive_progress)
 	EventBus.killstreak_banner.connect(_on_killstreak_banner)
+	EventBus.weapon_equipped.connect(func(wd: Resource, _idx: int) -> void:
+		if wd:
+			_active_weapon_id = str(wd.get("weapon_id"))
+	)
 	SettingsManager.settings_changed.connect(_refresh_touch_visibility)
+	_build_sniper_scope()
 	_build_radar_minimap()
 	_build_killstreak_banner()
 	_build_touch_controls()
@@ -104,6 +109,17 @@ var _touch_root: Control = null
 var _radar: TacticalRadar = null
 var _streak_label: Label = null
 var _streak_tween: Tween = null
+var _sniper_scope: SniperScopeOverlay = null
+var _active_weapon_id: String = "m4a1"
+var _lean_l_btn: TouchActionButton = null
+var _lean_r_btn: TouchActionButton = null
+
+
+func _build_sniper_scope() -> void:
+	_sniper_scope = SniperScopeOverlay.new()
+	_sniper_scope.name = "SniperScopeOverlay"
+	add_child(_sniper_scope)
+	move_child(_sniper_scope, 0)
 
 
 func _build_killstreak_banner() -> void:
@@ -333,6 +349,19 @@ func _build_touch_controls() -> void:
 		else:
 			Input.action_release("grenade")
 	)
+	# Tactical wall-corner LEAN L / LEAN R peek toggles above the action cluster
+	_lean_l_btn = _make_circle_btn(acts, "◀", "", Vector2(8, 36), 56, Color(0.08, 0.16, 0.22, 0.76), func(toggled_on: bool) -> void:
+		if toggled_on and _lean_r_btn:
+			_lean_r_btn.set_toggled(false)
+		if _player_ref and _player_ref.get("lean_target") != null:
+			_player_ref.set("lean_target", -1.0 if toggled_on else 0.0)
+	, false, true)
+	_lean_r_btn = _make_circle_btn(acts, "▶", "", Vector2(288, 18), 56, Color(0.08, 0.16, 0.22, 0.76), func(toggled_on: bool) -> void:
+		if toggled_on and _lean_l_btn:
+			_lean_l_btn.set_toggled(false)
+		if _player_ref and _player_ref.get("lean_target") != null:
+			_player_ref.set("lean_target", 1.0 if toggled_on else 0.0)
+	, false, true)
 
 	# Large contextual HOLD TO INTERACT / HACK button (appears automatically when near an objective!)
 	_mobile_interact_btn = Button.new()
@@ -366,23 +395,23 @@ func _build_touch_controls() -> void:
 	_mobile_interact_btn.visible = false
 	_touch_root.add_child(_mobile_interact_btn)
 
-	# Bottom-Center Weapon Switcher pills (large thumb-friendly tabs)
+	# Bottom-Center Weapon Switcher pills (5 weapons including M24 SNIPER!)
 	var wbar := HBoxContainer.new()
 	_weapon_bar = wbar
 	wbar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	wbar.offset_left = -204
+	wbar.offset_left = -225
 	wbar.offset_top = -54
-	wbar.offset_right = 204
+	wbar.offset_right = 225
 	wbar.offset_bottom = -12
 	wbar.alignment = BoxContainer.ALIGNMENT_CENTER
-	wbar.add_theme_constant_override("separation", 10)
+	wbar.add_theme_constant_override("separation", 8)
 	_touch_root.add_child(wbar)
-	for pair in [[0, "M4A1"], [1, "M9"], [2, "M870"], [3, "KNIFE"]]:
+	for pair in [[0, "M4A1"], [1, "M9"], [2, "M870"], [3, "SNIPER"], [4, "KNIFE"]]:
 		var wb := Button.new()
 		wb.text = str(pair[1])
-		wb.custom_minimum_size = Vector2(92, 40)
+		wb.custom_minimum_size = Vector2(82, 40)
 		wb.focus_mode = Control.FOCUS_NONE
-		wb.add_theme_font_size_override("font_size", 14)
+		wb.add_theme_font_size_override("font_size", 13)
 		var slot: int = int(pair[0])
 		wb.pressed.connect(func() -> void:
 			if _player_ref:
@@ -422,9 +451,17 @@ func _process(delta: float) -> void:
 		_radar.objective_pos = _world_target
 		_radar.has_objective = _has_target
 
-	# Crosshair spread smoothing
-	_current_spread = lerpf(_current_spread, _target_spread, clampf(delta * 16.0, 0.0, 1.0))
-	crosshair_root.visible = not _is_ads
+	# Sniper Scope overlay when ADS with M24 Sniper; keep crisp tightened crosshair visible during ADS for all other guns!
+	var sniper_scoped := _is_ads and _active_weapon_id == "sniper"
+	if _sniper_scope:
+		_sniper_scope.visible = sniper_scoped
+	_current_spread = lerpf(_current_spread, 4.0 if _is_ads else _target_spread, clampf(delta * 16.0, 0.0, 1.0))
+	crosshair_root.visible = not sniper_scoped
+	var ch_col := Color(1.0, 0.22, 0.16, 1.0) if _is_ads else Color(0.95, 0.98, 1.0, 0.92)
+	ch_top.color = ch_col
+	ch_bot.color = ch_col
+	ch_left.color = ch_col
+	ch_right.color = ch_col
 	ch_top.position = Vector2(-1, -_current_spread - 9)
 	ch_bot.position = Vector2(-1, _current_spread)
 	ch_left.position = Vector2(-_current_spread - 9, -1)

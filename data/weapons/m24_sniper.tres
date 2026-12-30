@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/weapon_data.gd" id="1_wd"]
+
+[resource]
+script = ExtResource("1_wd")
+weapon_id = "sniper"
+display_name = "M24 SNIPER"
+slot_index = 3
+category = "SNIPER RIFLE"
+damage = 98.0
+headshot_multiplier = 2.8
+fire_rate = 1.05
+is_automatic = false
+magazine_size = 5
+reserve_ammo = 35
+reload_time = 2.15
+pellets = 1
+hip_spread_deg = 2.8
+ads_spread_deg = 0.02
+recoil_pitch = 3.2
+recoil_yaw = 0.55
+ads_fov = 20.0
+shot_range = 220.0
+hip_position = Vector3(0.24, -0.26, -0.52)
+ads_position = Vector3(0.0, -0.17, -0.36)
+fire_sfx_key = "shotgun"
+model_path = "res://assets/warzone/viewmodels/viewmodel_ak.glb"
+albedo_path = ""
+fire_anim_fbx = ""
+reload_anim_fbx = ""
+base_pose_fbx = ""
+arms_base_fbx = ""
+arms_fire_fbx = ""
+arms_reload_fbx = ""
+arms_draw_fbx = ""

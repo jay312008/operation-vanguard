@@ -47,6 +47,8 @@ var is_third_person: bool = true
 # Virtual touch controls vector (driven by mobile HUD)
 var touch_move_vec: Vector2 = Vector2.ZERO
 var touch_crouch_toggle: bool = false
+var lean_target: float = 0.0
+var _lean_cur: float = 0.0
 
 var _bleedout_timer: float = 0.0
 var _slide_timer: float = 0.0
@@ -350,8 +352,23 @@ func _handle_movement(delta: float) -> void:
 	if cap:
 		cap.height = lerpf(cap.height, target_h, clampf(delta * 12.0, 0.0, 1.0))
 		collision_shape.position.y = cap.height * 0.5
-	var target_eye := CROUCH_EYE_Y if is_crouching else STAND_EYE_Y
+	var is_ads_now := weapon_controller != null and weapon_controller.is_ads
+	var target_eye := (CROUCH_EYE_Y + 0.42) if (is_crouching and is_ads_now) else (CROUCH_EYE_Y if is_crouching else STAND_EYE_Y)
 	head.position.y = lerpf(head.position.y, target_eye, clampf(delta * 12.0, 0.0, 1.0))
+
+	# Tactical wall-corner lean (◀ / ▶) with side raycast so camera never clips into a wall
+	var allowed_lean := lean_target
+	if absf(lean_target) > 0.1 and is_inside_tree():
+		var space := get_world_3d().direct_space_state
+		var side_dir := transform.basis.x * signf(lean_target)
+		var from_p := global_position + Vector3.UP * head.position.y
+		var q_lean := PhysicsRayQueryParameters3D.create(from_p, from_p + side_dir * 0.65, CollisionLayers.WORLD)
+		q_lean.exclude = [get_rid()]
+		if not space.intersect_ray(q_lean).is_empty():
+			allowed_lean = lean_target * 0.25
+	_lean_cur = lerpf(_lean_cur, allowed_lean, clampf(delta * 11.0, 0.0, 1.0))
+	head.position.x = _lean_cur * 0.48
+	head.rotation.z = deg_to_rad(-_lean_cur * 9.5)
 
 	if is_sliding:
 		var slide_speed := lerpf(CROUCH_SPEED, SLIDE_SPEED, clampf(_slide_timer / SLIDE_DURATION, 0.0, 1.0))
