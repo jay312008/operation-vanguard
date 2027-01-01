@@ -59,7 +59,9 @@ func _ready() -> void:
 		revive_area.collision_layer = 0
 		revive_area.collision_mask = 0
 		revive_area.set_meta("ally_owner", self)
-	_tint_ally(soldier_model, Color(0.55, 0.85, 1.05))
+	floor_max_angle = deg_to_rad(54.0)
+	floor_snap_length = 0.35
+	_tint_ally(soldier_model, Color(0.84, 0.90, 0.94))
 	_setup_animations()
 	_play_anim("idle")
 	EventBus.player_downed.connect(_on_player_downed)

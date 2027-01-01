@@ -47,6 +47,9 @@ func _mission_key() -> String:
 
 func _build_env_props_and_weather() -> void:
 	var key := _mission_key()
+	var terrain := TerrainBuilder.new()
+	add_child(terrain)
+	terrain.build(key, self)
 	var props := EnvProps.new()
 	add_child(props)
 	props.build(key, self)
@@ -126,87 +129,20 @@ func _apply_ground_recursive(node: Node, mat: Material) -> void:
 
 
 func _build_mission_specific_environment() -> void:
-	var scene_name := name.to_lower()
-	var is_m2 := "ironclad" in scene_name or "02" in scene_name
-	var is_m3 := "blackout" in scene_name or "03" in scene_name
-	var is_m4 := "sandstorm" in scene_name or "04" in scene_name
-	var is_m5 := "frostbite" in scene_name or "05" in scene_name
-
+	# 100% scratch-built studio world: TerrainBuilder spawns our own Blender 4.0 buildings,
+	# graded zero-clip terrain pads, vehicles, watchtowers, sandbags, trees, and sunlit real grass.
+	# No user-provided external building packs are instantiated here.
 	var holder := Node3D.new()
-	holder.name = "UserDriveWarzoneMap"
+	holder.name = "TacticalRoadCover"
 	add_child(holder)
 
-	# Clear any leftover old CSG ground size limits by widening the floor to 180x180m!
-	_widen_ground_floor(self)
-
-	if is_m2 or is_m3 or is_m5:
-		# MISSIONS 2, 3, 5: Spacious CoverFire Snowy Mountain Industrial Base (scaled 0.62x for wide open yards & tall doorways!)
-		var cf_path := "res://assets/user_drive/coverfire_firing_industry_lowpoly.glb"
-		if ResourceLoader.exists(cf_path):
-			var cf_ps := load(cf_path) as PackedScene
-			if cf_ps:
-				var cf := cf_ps.instantiate() as Node3D
-				if cf:
-					cf.scale = Vector3.ONE * 0.62
-					cf.position = Vector3(0.0, -4.4, -18.0)
-					cf.rotation_degrees.y = 90.0 if is_m3 else (180.0 if is_m5 else 95.0)
-					holder.add_child(cf)
-		_spawn_tactical_cover_cluster(holder, [
-			[Vector3(-9.0, 0.0, 14.0), 15.0],
-			[Vector3(9.5, 0.0, 10.0), -20.0],
-			[Vector3(-7.0, 0.0, -6.0), 35.0],
-			[Vector3(10.0, 0.0, -18.0), -15.0],
-			[Vector3(-10.0, 0.0, -34.0), 22.0],
-		])
-	else:
-		# MISSIONS 1 & 4: Wide Desert CoD 4 Backlot Urban Compound
-		# Each Backlot building is centered via a pivot and scaled to 0.044 (~20.7m x 20.7m with tall 2.8m enterable doorways!).
-		# Placed along a WIDE 30m-wide central boulevard + open side backyards with ZERO overlapping buildings and ZERO blocked objectives!
-		var backlot_path := "res://assets/user_drive/cod_4_backlot_building.glb"
-		if ResourceLoader.exists(backlot_path):
-			var bk_ps := load(backlot_path) as PackedScene
-			if bk_ps:
-				var sc := 0.044
-				var specs := [
-					# West side compounds (center x = -28, spans x = -38..-18 -> leaves wide 36m central street!)
-					[Vector3(-28.0, 0.0, 12.0), 0.0],
-					[Vector3(-29.0, 0.0, -18.0), 90.0],
-					[Vector3(-28.0, 0.0, -48.0), 0.0],
-					# East side compounds (center x = +28, spans x = +18..+38 -> ZERO overlap anywhere!)
-					[Vector3(28.0, 0.0, 12.0), 180.0],
-					[Vector3(29.0, 0.0, -18.0), -90.0],
-					[Vector3(28.0, 0.0, -48.0), 180.0],
-				] if not is_m4 else [
-					# Mission 4 (OP SANDSTORM): Even wider desert fortress compound with staggered flanks!
-					[Vector3(-30.0, 0.0, 16.0), 90.0],
-					[Vector3(30.0, 0.0, 14.0), -90.0],
-					[Vector3(-32.0, 0.0, -16.0), 0.0],
-					[Vector3(32.0, 0.0, -18.0), 180.0],
-					[Vector3(-26.0, 0.0, -50.0), 90.0],
-					[Vector3(26.0, 0.0, -50.0), -90.0],
-				]
-				for spec in specs:
-					var pivot := Node3D.new()
-					pivot.name = "BacklotBuilding"
-					pivot.position = spec[0]
-					pivot.rotation_degrees.y = float(spec[1])
-					var inst := bk_ps.instantiate() as Node3D
-					if inst:
-						inst.scale = Vector3.ONE * sc
-						# Center the corner-pivoted Backlot mesh (local center ~ 224, 224)
-						inst.position = Vector3(-224.0 * sc, 0.0, -224.0 * sc)
-						pivot.add_child(inst)
-						holder.add_child(pivot)
-		# Add an enterable 2-story tactical Command House with interior stairs & roof sandbag overwatch in the open north-west flank!
-		_build_enterable_tactical_house(Vector3(-12.0, 0.0, -6.0) if is_m4 else Vector3(11.0, 0.0, -4.0))
-		# Clean waist-high tactical cover clusters along the open boulevard (never blocking doors or objectives!)
-		_spawn_tactical_cover_cluster(holder, [
-			[Vector3(-7.5, 0.0, 16.0), 15.0],
-			[Vector3(7.5, 0.0, 13.0), -18.0],
-			[Vector3(-6.5, 0.0, -16.0), 30.0],
-			[Vector3(7.0, 0.0, -24.0), -25.0],
-			[Vector3(-6.0, 0.0, -38.0), 12.0],
-		])
+	_spawn_tactical_cover_cluster(holder, [
+		[Vector3(-8.5, 0.0, 15.0), 15.0],
+		[Vector3(8.5, 0.0, 12.0), -18.0],
+		[Vector3(-7.5, 0.0, -14.0), 28.0],
+		[Vector3(8.0, 0.0, -28.0), -22.0],
+		[Vector3(-7.0, 0.0, -46.0), 12.0],
+	])
 
 	_add_static_colliders_recursive(holder)
 
@@ -282,9 +218,9 @@ func _enhance_atmosphere_and_lighting() -> void:
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_sky_contribution = 0.72
+	env.ambient_light_sky_contribution = 0.52
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 0.92
+	env.tonemap_exposure = 0.80
 	env.ssao_enabled = false
 	env.ssr_enabled = false
 	env.sdfgi_enabled = false
@@ -294,30 +230,31 @@ func _enhance_atmosphere_and_lighting() -> void:
 	if is_sandstorm:
 		env.fog_sky_affect = 0.65
 		env.fog_light_color = Color(0.76, 0.52, 0.26)
-		env.fog_density = 0.028
+		env.fog_density = 0.024
 	elif is_frostbite:
 		env.fog_sky_affect = 0.45
-		env.fog_light_color = Color(0.62, 0.72, 0.84)
-		env.fog_density = 0.011
+		env.fog_light_color = Color(0.58, 0.69, 0.82)
+		env.fog_density = 0.009
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-		env.ambient_light_color = Color(0.55, 0.66, 0.80)
-		env.ambient_light_energy = 0.65
+		env.ambient_light_color = Color(0.48, 0.58, 0.72)
+		env.ambient_light_energy = 0.58
 	elif is_night:
 		env.fog_sky_affect = 0.0
 		env.fog_light_color = Color(0.08, 0.12, 0.16)
-		env.fog_density = 0.006
-	elif is_sunset:
-		env.fog_sky_affect = 0.15
-		env.fog_light_color = Color(0.76, 0.54, 0.36)
 		env.fog_density = 0.0055
+	elif is_sunset:
+		env.fog_sky_affect = 0.25
+		env.fog_light_color = Color(0.74, 0.52, 0.34)
+		env.fog_density = 0.005
 	else:
-		env.fog_sky_affect = 0.0
-		env.fog_light_color = Color(0.74, 0.71, 0.65)
-		env.fog_density = 0.0028
+		env.fog_sky_affect = 0.22
+		env.fog_light_color = Color(0.54, 0.66, 0.78)
+		env.fog_density = 0.0038
 	we.environment = env
 
 	var sun := find_child("DirectionalLight3D", true, false) as DirectionalLight3D
 	if sun:
+		sun.rotation_degrees = Vector3(-34.0, 38.0, 0.0)
 		var is_android := OS.has_feature("android")
 		sun.shadow_enabled = not is_android
 		if is_android:
@@ -325,22 +262,22 @@ func _enhance_atmosphere_and_lighting() -> void:
 				get_viewport().scaling_3d_scale = 0.80
 		elif OS.has_feature("web"):
 			sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-			sun.directional_shadow_max_distance = 42.0
+			sun.directional_shadow_max_distance = 55.0
 		if is_night:
 			sun.light_color = Color(0.58, 0.72, 0.92)
-			sun.light_energy = 0.65
+			sun.light_energy = 0.60
 		elif is_sandstorm:
-			sun.light_color = Color(0.96, 0.66, 0.34)
-			sun.light_energy = 1.05
+			sun.light_color = Color(0.96, 0.66, 0.36)
+			sun.light_energy = 0.98
 		elif is_frostbite:
 			sun.light_color = Color(0.78, 0.88, 1.0)
-			sun.light_energy = 0.88
+			sun.light_energy = 0.82
 		elif is_sunset:
-			sun.light_color = Color(1.0, 0.74, 0.48)
-			sun.light_energy = 1.25
+			sun.light_color = Color(1.0, 0.72, 0.44)
+			sun.light_energy = 1.10
 		else:
-			sun.light_color = Color(1.0, 0.94, 0.84)
-			sun.light_energy = 1.15
+			sun.light_color = Color(1.0, 0.91, 0.78)
+			sun.light_energy = 1.02
 
 
 func _ground_world_props(props_root: Node) -> void:
@@ -553,21 +490,21 @@ func _clamp_enemies_to_playable_arena() -> void:
 			n3.global_position.z = clampf(n3.global_position.z, min_z, max_z)
 			if n3.global_position.y < 0.05:
 				n3.global_position.y = 0.1
-	# Wide outer perimeter walls covering ALL mission objectives (-66m ExtractionZone!) and wide backyards (±56m)
+	# Huge outer perimeter bounds matching the sculpted 360m terrain valley & rolling hills
 	var bounds := StaticBody3D.new()
 	bounds.name = "ArenaPerimeterBounds"
 	bounds.collision_layer = CollisionLayers.WORLD
 	bounds.collision_mask = 0
-	var bx := 56.0
-	var bz_n := -80.0
-	var bz_s := 46.0
+	var bx := 115.0
+	var bz_n := -115.0
+	var bz_s := 76.0
 	var mid_z := (bz_n + bz_s) * 0.5
 	var len_z := bz_s - bz_n
 	var specs := [
-		[Vector3(-bx, 4.0, mid_z), Vector3(1.0, 10.0, len_z)],
-		[Vector3(bx, 4.0, mid_z), Vector3(1.0, 10.0, len_z)],
-		[Vector3(0.0, 4.0, bz_n), Vector3(bx * 2.0, 10.0, 1.0)],
-		[Vector3(0.0, 4.0, bz_s), Vector3(bx * 2.0, 10.0, 1.0)],
+		[Vector3(-bx, 18.0, mid_z), Vector3(1.5, 44.0, len_z)],
+		[Vector3(bx, 18.0, mid_z), Vector3(1.5, 44.0, len_z)],
+		[Vector3(0.0, 18.0, bz_n), Vector3(bx * 2.0, 44.0, 1.5)],
+		[Vector3(0.0, 18.0, bz_s), Vector3(bx * 2.0, 44.0, 1.5)],
 	]
 	for sp in specs:
 		var cs := CollisionShape3D.new()

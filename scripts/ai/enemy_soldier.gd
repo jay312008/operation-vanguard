@@ -79,6 +79,8 @@ var _base_mats: Array = []
 func _ready() -> void:
 	collision_layer = CollisionLayers.ENEMY
 	collision_mask = CollisionLayers.WORLD | CollisionLayers.PLAYER | CollisionLayers.ENEMY
+	floor_max_angle = deg_to_rad(54.0)
+	floor_snap_length = 0.35
 	add_to_group("enemies")
 	_configure_archetype()
 	_setup_animations()

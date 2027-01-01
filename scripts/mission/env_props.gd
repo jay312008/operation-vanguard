@@ -61,20 +61,15 @@ func _plan() -> Dictionary:
 	var d: Dictionary
 	match key:
 		"m01":
-			d = {"palm": 12, "bush": 60, "tuft": 160, "deadtree": 7, "barrier": 16, "sandbag": 9, "rubble": 14,
-				"ac": 8, "barrel": 12, "pole": 8, "crack": 26}
+			d = {"barrier": 14, "rubble": 12, "ac": 8, "barrel": 12, "pole": 8, "crack": 22}
 		"m02":
-			d = {"container": 22, "barrel": 18, "barrier": 12, "sandbag": 8, "rubble": 10, "crack": 30,
-				"bush": 8, "tuft": 50, "puddle": 16, "pole": 6}
+			d = {"container": 20, "barrel": 18, "barrier": 12, "rubble": 10, "crack": 26, "puddle": 16, "pole": 6}
 		"m03":
-			d = {"radar": 3, "tower": 4, "barrel": 8, "barrier": 10, "sandbag": 8, "deadtree": 12, "bush": 26,
-				"rubble": 14, "tuft": 90}
+			d = {"radar": 3, "tower": 4, "barrel": 8, "barrier": 10, "rubble": 12}
 		"m04":
-			d = {"bush": 90, "tuft": 230, "deadtree": 10, "palm": 8, "barrier": 16, "sandbag": 14, "rubble": 16,
-				"barrel": 10, "ac": 6, "pole": 8, "crack": 18}
+			d = {"barrier": 14, "rubble": 14, "barrel": 10, "ac": 6, "pole": 8, "crack": 16}
 		_:
-			d = {"pine": 44, "rubble": 20, "barrier": 12, "sandbag": 8, "barrel": 10, "container": 8,
-				"deadtree": 6, "lamp": 4, "bush": 10}
+			d = {"rubble": 16, "barrier": 12, "barrel": 10, "container": 8, "lamp": 4}
 	var out := {}
 	for k in d.keys():
 		out[k] = maxi(1, int(round(float(d[k]) * (s if k in ["bush", "tuft", "pine", "palm", "crack"] else 1.0))))

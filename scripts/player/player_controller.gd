@@ -270,57 +270,87 @@ func complete_revive(restored_hp: float = 70.0) -> void:
 	EventBus.player_revived.emit()
 
 
+var _vault_arc_height: float = 0.24
+var _vault_duration: float = 0.28
+
+
 func _try_start_vault() -> bool:
 	if is_vaulting or not is_inside_tree():
 		return false
 	var space := get_world_3d().direct_space_state
 	var fwd := -transform.basis.z
-	# Check waist/chest obstacle in front
-	var low_from := global_position + Vector3.UP * 0.55
-	var low_to := low_from + fwd * 1.15
-	var q1 := PhysicsRayQueryParameters3D.create(low_from, low_to, CollisionLayers.WORLD)
-	q1.exclude = [get_rid()]
-	var hit := space.intersect_ray(q1)
+	# Check waist or chest obstacle in front (covers low stone walls AND wrought-iron fences)
+	var hit: Dictionary = {}
+	for h_probe: float in [0.55, 1.15, 1.55]:
+		var low_from: Vector3 = global_position + Vector3.UP * h_probe
+		var low_to: Vector3 = low_from + fwd * 1.35
+		var q1 := PhysicsRayQueryParameters3D.create(low_from, low_to, CollisionLayers.WORLD)
+		q1.exclude = [get_rid()]
+		hit = space.intersect_ray(q1)
+		if not hit.is_empty():
+			break
 	if hit.is_empty():
 		return false
-	# Check clear space above obstacle (up to 1.65m ledge)
-	var high_from := global_position + Vector3.UP * 1.75
-	var high_to := high_from + fwd * 1.25
+	# Check clear headroom above fence/ledge (up to 2.15m obstacle height)
+	var high_from := global_position + Vector3.UP * 2.28
+	var high_to := high_from + fwd * 1.85
 	var q2 := PhysicsRayQueryParameters3D.create(high_from, high_to, CollisionLayers.WORLD)
 	q2.exclude = [get_rid()]
 	if not space.intersect_ray(q2).is_empty():
 		return false
-	# Find top surface of ledge
-	var down_from := global_position + fwd * 1.05 + Vector3.UP * 1.85
-	var down_to := global_position + fwd * 1.05 + Vector3.UP * 0.2
+	# 1) Try standard ledge top directly ahead
+	var down_from := global_position + fwd * 1.05 + Vector3.UP * 2.25
+	var down_to := global_position + fwd * 1.05 + Vector3.UP * 0.25
 	var q3 := PhysicsRayQueryParameters3D.create(down_from, down_to, CollisionLayers.WORLD)
 	q3.exclude = [get_rid()]
 	var ledge := space.intersect_ray(q3)
-	if ledge.is_empty():
+	if not ledge.is_empty():
+		var ledge_y: float = (ledge["position"] as Vector3).y
+		var dy := ledge_y - global_position.y
+		if dy >= 0.35 and dy <= 2.15:
+			is_vaulting = true
+			is_sliding = false
+			is_crouching = false
+			_vault_timer = 0.0
+			_vault_duration = 0.32
+			_vault_arc_height = 0.26
+			_vault_start = global_position
+			_vault_target = Vector3((ledge["position"] as Vector3).x, ledge_y + 0.08, (ledge["position"] as Vector3).z)
+			velocity = Vector3.ZERO
+			AudioManager.play_ui("footstep_jump", -3.0, 0.05, "SFX")
+			return true
+	# 2) Thin fence scaling: arc cleanly UP and OVER the fence rail to walkable ground on the far side!
+	var far_from := global_position + fwd * 1.75 + Vector3.UP * 2.25
+	var far_to := global_position + fwd * 1.75 - Vector3.UP * 1.5
+	var q4 := PhysicsRayQueryParameters3D.create(far_from, far_to, CollisionLayers.WORLD)
+	q4.exclude = [get_rid()]
+	var far_hit := space.intersect_ray(q4)
+	if far_hit.is_empty():
 		return false
-	var ledge_y: float = (ledge["position"] as Vector3).y
-	if ledge_y - global_position.y < 0.35 or ledge_y - global_position.y > 1.65:
-		return false
+	var far_pos: Vector3 = far_hit["position"]
 	is_vaulting = true
 	is_sliding = false
 	is_crouching = false
 	_vault_timer = 0.0
+	_vault_duration = 0.44
+	_vault_arc_height = 1.95
 	_vault_start = global_position
-	_vault_target = Vector3((ledge["position"] as Vector3).x, ledge_y + 0.08, (ledge["position"] as Vector3).z)
+	_vault_target = Vector3(far_pos.x, far_pos.y + 0.08, far_pos.z)
 	velocity = Vector3.ZERO
-	AudioManager.play_ui("footstep_jump", -3.0, 0.05, "SFX")
+	AudioManager.play_ui("footstep_jump", -2.0, 0.05, "SFX")
 	return true
 
 
 func _process_vault(delta: float) -> void:
 	_vault_timer += delta
-	var t := clampf(_vault_timer / 0.28, 0.0, 1.0)
-	var arc := sin(t * PI) * 0.22
+	var t := clampf(_vault_timer / _vault_duration, 0.0, 1.0)
+	var arc := sin(t * PI) * _vault_arc_height
 	global_position = _vault_start.lerp(_vault_target, t) + Vector3.UP * arc
-	EventBus.player_stance_changed.emit("VAULT")
+	EventBus.player_stance_changed.emit("SCALE FENCE" if _vault_arc_height > 0.8 else "VAULT")
 	if t >= 1.0:
 		is_vaulting = false
 		global_position = _vault_target
+
 
 
 func _handle_movement(delta: float) -> void:
