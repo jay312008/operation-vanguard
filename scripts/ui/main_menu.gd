@@ -4,11 +4,11 @@ extends Control
 ## leaving the tactical operator key art unobstructed on the right, with slide-out panels.
 
 const THUMBS := {
-	"m01_daybreak": "res://assets/ui/thumb_daybreak.png",
-	"m02_ironclad": "res://assets/ui/thumb_ironclad.png",
-	"m03_blackout": "res://assets/ui/thumb_blackout.png",
-	"m04_sandstorm": "res://assets/ui/thumb_daybreak.png",
-	"m05_frostbite": "res://assets/ui/thumb_ironclad.png",
+	"m01_daybreak": "res://assets/ui/bg/bg_m01.jpg",
+	"m02_ironclad": "res://assets/ui/bg/bg_m02.jpg",
+	"m03_blackout": "res://assets/ui/bg/bg_m03.jpg",
+	"m04_sandstorm": "res://assets/ui/bg/bg_m04.jpg",
+	"m05_frostbite": "res://assets/ui/bg/bg_m05.jpg",
 }
 
 @onready var campaign_panel: PanelContainer = %CampaignPanel
