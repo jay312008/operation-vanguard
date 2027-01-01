@@ -15,9 +15,9 @@ dest_files=["res://.godot/imported/tree_bark_diff.jpg-9a828e84b5910a18317859b42e
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.72
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
